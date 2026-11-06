@@ -1,0 +1,107 @@
+import type { Show, FaqItem } from "../types";
+
+// Sample shows for the home page. These are not real ticket offers.
+export const shows: Show[] = [
+  {
+    id: 1,
+    name: "Một đêm rất Đà Lạt",
+    note: "Những bản tình ca và một trời thương nhớ",
+    type: "Acoustic",
+    date: "2026-12-05T17:00:00+07:00",
+    price: 350000,
+    image: "/images/acoustic.jpg",
+    imageAlt: "Nghệ sĩ chơi guitar trên sân khấu",
+    theme: "warm",
+    label: "Được mong chờ",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Một buổi chiều dành cho những giai điệu mộc mạc. Tạm gác lại nhịp sống vội vàng, tìm một chỗ ngồi và để những bản tình ca kể câu chuyện của riêng mình.",
+  },
+  {
+    id: 2,
+    name: "Chạm vào hoàng hôn",
+    note: "Để thanh âm nối dài những chiều đẹp",
+    type: "Live show",
+    date: "2026-12-12T17:30:00+07:00",
+    price: 450000,
+    image: "/images/live.jpg",
+    imageAlt: "Ánh đèn rực rỡ trong một buổi biểu diễn trực tiếp",
+    theme: "rose",
+    label: "Live show",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Bắt đầu từ khoảnh khắc nắng chiều dịu xuống, cùng gặp nhau trong một đêm diễn đầy cảm xúc. Một cuộc hẹn với âm nhạc, bạn bè và những ký ức mới.",
+  },
+  {
+    id: 3,
+    name: "Gửi người tôi thương",
+    note: "Có những lời yêu được hát thành lời",
+    type: "Đêm nhạc",
+    date: "2026-12-19T18:00:00+07:00",
+    price: 300000,
+    image: "/images/mic.jpg",
+    imageAlt: "Micro và không gian biểu diễn âm nhạc",
+    theme: "green",
+    label: "",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Những bài hát quen thuộc, những câu chuyện dịu dàng. Hãy mang theo một người bạn thương để cùng chia sẻ một đêm nhạc thật gần gũi.",
+  },
+  {
+    id: 4,
+    name: "Tháng Mười Hai dịu dàng",
+    note: "Một chiếc hẹn với những giai điệu cuối năm",
+    type: "Acoustic",
+    date: "2026-12-26T17:00:00+07:00",
+    price: 350000,
+    image: "/images/acoustic.jpg",
+    imageAlt: "Không gian sân khấu acoustic với guitar",
+    theme: "blue",
+    label: "",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Khép lại tháng cuối năm bằng những giai điệu nhẹ nhàng. Một buổi diễn acoustic dành cho những ai muốn chậm lại và giữ thêm một kỷ niệm đẹp.",
+  },
+  {
+    id: 5,
+    name: "Mở một mùa thương",
+    note: "Đón năm mới bằng một đêm đầy âm nhạc",
+    type: "Live show",
+    date: "2027-01-02T17:30:00+07:00",
+    price: 400000,
+    image: "/images/live.jpg",
+    imageAlt: "Khán giả và ánh đèn tại buổi diễn trực tiếp",
+    theme: "rose",
+    label: "",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Gặp nhau trong những ngày đầu năm và để âm nhạc mở ra một khởi đầu ấm áp. Thêm một cuộc hẹn, thêm một câu chuyện để nhớ.",
+  },
+  {
+    id: 6,
+    name: "Kể chuyện bằng tình ca",
+    note: "Lắng nghe những điều chưa kịp nói",
+    type: "Đêm nhạc",
+    date: "2027-01-09T18:00:00+07:00",
+    price: 300000,
+    image: "/images/mic.jpg",
+    imageAlt: "Micro trên sân khấu đêm nhạc",
+    theme: "green",
+    label: "",
+    place: "Sân khấu ngoài trời · Đà Lạt",
+    text: "Một đêm dành cho lời ca và những cảm xúc thân quen. Cùng lắng nghe, cùng hát và mang về một chút bình yên sau buổi diễn.",
+  },
+];
+
+export const faq: FaqItem[] = [
+  {
+    question: "Tôi có thể đặt vé như thế nào?",
+    answer:
+      "Bạn sẽ đăng nhập, chọn chương trình, suất diễn và tối đa 6 ghế cho một đơn. Trang chủ hiện là bản giao diện mẫu; chức năng đăng nhập và đặt vé sẽ được bổ sung ở giai đoạn tiếp theo.",
+  },
+  {
+    question: "Ghế được giữ trong bao lâu?",
+    answer:
+      "Theo quy trình dự kiến, ghế được giữ 15 phút sau khi tạo đơn. Bạn cần bấm “Tôi đã thanh toán” trước khi hết hạn. Hệ thống ngừng nhận đơn mới trước giờ diễn 2 tiếng.",
+  },
+  {
+    question: "Thanh toán và xác nhận vé ra sao?",
+    answer:
+      "Bản demo sẽ hiển thị QR mẫu. Khi bạn báo đã thanh toán, đơn chuyển sang chờ admin kiểm tra, với mục tiêu xử lý trong 24 giờ. Sau khi được xác nhận, email biên nhận sẽ được gửi đến địa chỉ bạn đã nhập.",
+  },
+];
