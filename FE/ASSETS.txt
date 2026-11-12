@@ -1,0 +1,24 @@
+Images downloaded from Unsplash for the sample home page:
+
+public/images/hero.jpg
+https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3
+
+public/images/live.jpg
+https://images.unsplash.com/photo-1516450360452-9312f5e86fc7
+
+public/images/acoustic.jpg
+https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f
+
+public/images/mic.jpg
+https://images.unsplash.com/photo-1516280440614-37939bbacd81
+
+Unsplash license:
+https://unsplash.com/license
+
+Fonts: DM Sans and Lora, served from local files.
+Source: Google Fonts, https://fonts.google.com/
+License: SIL Open Font License, see public/fonts/OFL-DM-Sans.txt
+and public/fonts/OFL-Lora.txt.
+
+The pine mark, sample wordmark and UI icons are code-based SVG assets.
+They are not official Lululola brand assets.
