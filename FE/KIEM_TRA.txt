@@ -1,0 +1,28 @@
+KIỂM TRA FRONTEND TRANG CHỦ LULULOLA — 30/11/2026
+
+Đã chạy npm run build thành công.
+Đã kiểm tra HTTP 200 cho trang chủ, 4 ảnh, stylesheet phông chữ và favicon.
+Các URL phông chữ trong stylesheet đều đã chuyển sang tệp local.
+
+Đã thao tác trong trình duyệt:
+- Tìm “da lat” không dấu: còn đúng 1 chương trình có “Đà Lạt” trong tên.
+- Từ khóa không tồn tại: hiện hướng dẫn và nút xóa bộ lọc.
+- Chọn tháng 01/2027: còn đúng 2 chương trình.
+- Chọn Acoustic: còn đúng 2 chương trình.
+- Xem thêm: từ 3 lên đủ 6 chương trình.
+- Bấm ảnh chương trình: mở chi tiết đúng tên, ngày, giờ và giá mẫu.
+- Nhấn Esc: đóng chi tiết và trở về trang.
+- Menu điện thoại: mở, chọn mục và tự đóng sau khi điều hướng.
+- Câu hỏi thường gặp: mở nội dung tương ứng và đóng câu cũ.
+- Đăng nhập: hiện thông báo về phần sẽ bổ sung, không nhận mật khẩu.
+
+Đã xem bố cục trên điện thoại, máy tính bảng và máy tính.
+Đã sửa tràn hàng bộ lọc ở màn hình hẹp.
+Kiểm tra lại chiều rộng trang so với khung xem:
+- Khung 320 px: vùng nội dung 305 px, chiều rộng trang 305 px.
+- Khung 768 px: vùng nội dung 753 px, chiều rộng trang 753 px.
+- Khung 1440 px: vùng nội dung 1425 px, chiều rộng trang 1425 px.
+Chênh lệch 15 px là thanh cuộn dọc; không có tràn ngang.
+
+Đây là kiểm tra chức năng và giao diện tại máy, không phải kiểm tra tải
+hoặc xác nhận tích hợp Backend/SQL Server. Thông tin chương trình là mẫu.
