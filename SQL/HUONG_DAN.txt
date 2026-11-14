@@ -1,0 +1,164 @@
+LULULOLA — MYSQL, ĐÚNG 12 BẢNG LÕI
+Cập nhật 01/12/2026
+
+TỆP CHÍNH
+SQL/Lululola.sql chứa toàn bộ schema, index, khóa ngoại, thủ tục xử lý,
+nhóm quyền và ví dụ chạy. Không còn GO, dbo, SQLCMD hoặc cú pháp T-SQL.
+Dữ liệu mẫu và các câu gọi ví dụ ở cuối tệp đang được chú thích.
+
+CÁCH CHẠY BẰNG MYSQL WORKBENCH
+1. Kết nối MySQL 8.0.16 trở lên bằng tài khoản có quyền tạo database,
+   bảng, routine, role và cấp quyền. Khuyến nghị MySQL 8.4 trở lên.
+2. File > Open SQL Script, chọn SQL/Lululola.sql.
+3. Bật tùy chọn dừng khi gặp lỗi trong SQL Editor. Chạy toàn bộ script
+   bằng nút tia sét. Giữ nguyên các dòng DELIMITER.
+4. Script tạo database Lululola mới. Nếu database đã có, nó sẽ báo lỗi
+   ngay ở CREATE DATABASE; không xóa hoặc ghi đè database có sẵn.
+5. Refresh Schemas và mở Lululola > Tables: phải có đúng 12 bảng.
+6. Muốn thêm dữ liệu mẫu, chạy riêng:
+
+   USE Lululola;
+   CALL SeedDemo();
+
+Seed tạo 3 người dùng bị tắt, 1 địa điểm, 1 sơ đồ, 2 vùng, 8 ghế,
+1 chương trình và 2 suất diễn. Hash mẫu là chuỗi đánh dấu giả;
+không phải mật khẩu dùng để đăng nhập. Không bật các tài khoản này
+để dùng thật khi chưa thay bằng hash do lớp xác thực tạo đúng cách.
+
+CÁCH CHẠY BẰNG MYSQL CLIENT
+Kết nối bằng tài khoản của bạn, rồi chạy từ trong MySQL client:
+
+   SOURCE C:/Users/Lenovo/Documents/ChatGPT/DoAn4/SQL/Lululola.sql;
+
+Không dùng tùy chọn --force. Không nhúng mật khẩu kết nối vào script.
+Đây là script tạo cấu trúc mới, không tự chép dữ liệu từ SQL Server.
+Không chạy với MariaDB, MySQL 5.7 hoặc bộ máy lưu trữ khác InnoDB.
+DDL của MySQL tự commit; nếu tạo schema lỗi giữa chừng, phần đã tạo
+có thể còn tồn tại. Không chạy lặp hoặc xóa database để né lỗi khi
+database đã chứa dữ liệu thật; kiểm tra và sửa lỗi trước.
+
+NHỮNG THAY ĐỔI SO VỚI SQL SERVER
+- IDENTITY -> AUTO_INCREMENT; khóa vẫn là BIGINT có dấu, cùng kiểu
+  trên cả hai phía của mọi khóa ngoại.
+- NVARCHAR -> VARCHAR với charset utf8mb4 để lưu tiếng Việt/Unicode.
+- DATETIME2(3) -> DATETIME(3). Luôn lưu UTC bằng UTC_TIMESTAMP(3).
+  DATETIME không tự chuyển múi giờ; phải đổi giờ nhập tay sang UTC.
+- Tiền giữ DECIMAL(18,0), đơn vị VND.
+- Filtered unique index -> cột ActiveUser sinh tự động, có giá trị
+  UserId khi Active=1, NULL khi đơn đã đóng. Unique index cho phép
+  nhiều NULL, nhưng chỉ một đơn hoạt động cho mỗi người dùng.
+- sp_getapplock -> GET_LOCK, khóa có tên gồm database và '.Sales'.
+  MySQL không tự nhả named lock khi COMMIT/ROLLBACK: mọi nhánh thành
+  công và lỗi đều gọi RELEASE_LOCK; kết nối bị đóng cũng nhả khóa.
+- TRY/CATCH/THROW -> EXIT HANDLER, RESIGNAL và SIGNAL SQLSTATE 45000.
+- EXEC -> CALL; SCOPE_IDENTITY -> LAST_INSERT_ID; DATEADD -> DATE_ADD.
+- Không dùng DENY. Chỉ cấp EXECUTE các thủ tục cần thiết cho từng role,
+  không cấp quyền đọc/sửa bảng trực tiếp và không cấp helper nội bộ.
+- Các FK đều tham chiếu PK hoặc UNIQUE tường minh. FK vòng giữa
+  ShowSeats và OrderSeats được thêm sau khi tạo đủ hai bảng, không
+  dùng xóa dây chuyền và không tắt FOREIGN_KEY_CHECKS.
+
+12 BẢNG VÀ DATA DICTIONARY NGẮN
+Users        Người dùng: Id, Name, Email duy nhất, Phone có thể trống,
+             PasswordHash, Role USER/ADMIN, Enabled, MadeAt.
+Places       Địa điểm: Id, Name, Address, Enabled.
+Shows        Chương trình: Id, Name, Info và ImageUrl có thể trống, Enabled.
+SeatMaps     Sơ đồ: Id, PlaceId, Name, Width/Height DECIMAL(10,2), >0.
+Areas        Vùng: Id, SeatMapId, Name duy nhất trong sơ đồ, Color #RRGGBB.
+Seats        Ghế: Id, SeatMapId, AreaId, Name duy nhất trong sơ đồ,
+             X/Y DECIMAL(10,2), >=0; tọa độ dùng để vẽ SVG.
+ShowTimes    Suất: Id, ShowId, SeatMapId, StartAt/EndAt UTC, State OPEN/CLOSED.
+SeatPrices   Giá: PK(ShowTimeId,AreaId), SeatMapId, Price theo vùng và suất.
+ShowSeats    Ghế theo suất: PK(ShowTimeId,SeatId), SeatMapId, AreaId,
+             State, OrderId nullable là người giữ/mua hiện tại.
+Orders       Đơn: Id, UserId, ShowTimeId; BuyerName, Phone, Email lưu bản
+             chốt người mua; State, Active, ActiveUser sinh tự động,
+             Total, MadeAt, HoldUntil, PaidAt có thể trống;
+             MailState; MailAt và MailNote có thể trống theo trạng thái.
+OrderSeats   Lịch sử ghế: PK(OrderId,ShowTimeId,SeatId), Slot từ 1 đến 6
+             duy nhất trong đơn, Price lưu giá chốt.
+Payments     Báo/duyệt thanh toán: Id, OrderId duy nhất, Amount, State,
+             SentAt; CheckAt, CheckBy và Note có thể trống trước khi duyệt.
+
+Tên cũ -> tên dùng:
+Venues -> Places; ShowSchedules -> ShowTimes; SeatLayouts -> SeatMaps;
+SeatZones -> Areas; ScheduleZonePrices -> SeatPrices;
+ScheduleSeats -> ShowSeats. Users, Shows, Seats, Orders, OrderSeats và
+Payments giữ nguyên tên. Trong MySQL, tên bảng có thể phân biệt hoa/thường
+tùy máy; dùng đúng cách viết trong script để chạy được cả trên Linux.
+
+QUY TẮC GIỮ NGUYÊN
+- Đặt sau khi đăng nhập: Backend sau này phải lấy UserId từ phiên đã
+  xác thực. SQL chỉ xác nhận tài khoản tồn tại và Enabled=1; một Id
+  do trình duyệt tự gửi không phải bằng chứng đăng nhập.
+- Mỗi đơn chỉ một suất, từ 1 đến tối đa 6 ghế; chỉ một đơn HELD/REVIEW
+  cho mỗi người. CHECK/unique bảo vệ tối đa 6; thủ tục kiểm tra ít nhất 1.
+- Giữ 15 phút; không tạo đơn mới tại hoặc sau StartAt trừ 2 giờ.
+- Khách bấm báo thanh toán trước HoldUntil: đơn và ghế sang REVIEW.
+- REVIEW tương đương UNDER_REVIEW, không hết hạn giữ tự động sau
+  khi khách đã báo đúng hạn. Admin có mục tiêu duyệt trong 24 giờ từ
+  Payments.SentAt; quá hạn không tự nhả ghế.
+- Admin duyệt: Orders.PAID, ShowSeats.SOLD, Payments.OK, MailState.WAIT.
+  Admin từ chối: Orders.REJECTED, Payments.NO, ghế AVAILABLE.
+- Một OrderId tối đa một payment; từ chối thì đặt đơn mới.
+- OrderSeats không có unique vĩnh viễn trên (ShowTimeId,SeatId).
+  Ghế được đặt lại sau khi nhả, lịch sử đơn cũ vẫn còn.
+- Giá và thông tin người mua trong đơn là bản chốt tại thời điểm đặt.
+- SQL chỉ ghi trạng thái mail; Backend sau này mới gửi thư thực.
+- QR chỉ là ảnh demo hiển thị sau này, không có tích hợp ngân hàng,
+  callback hoặc JSON giao dịch. Biên nhận không phải hóa đơn thuế.
+
+THỦ TỤC VÀ QUYỀN
+NewOrder: nhận đủ 6 tham số ghế; ghế không chọn phải truyền NULL.
+SendPayment: chủ đơn báo đã thanh toán trước hạn.
+CheckPayment: admin duyệt hoặc từ chối; gọi lại cùng kết quả là an toàn.
+VoidOrder: chủ đơn chỉ hủy được đơn HELD.
+ExpireOrders: nhả các đơn HELD quá hạn, không nhả REVIEW.
+SetSeatBlock: admin chỉ khóa/mở ghế AVAILABLE hoặc BLOCKED.
+SetMail: ghi gửi thành công/lỗi, không đổi SENT thành FAIL.
+SeedDemo: thêm dữ liệu mẫu, không cấp cho tài khoản ứng dụng.
+ClearHolds: helper nội bộ, không cấp cho tài khoản ứng dụng.
+
+ShopApp: NewOrder, SendPayment, VoidOrder.
+ShopAdmin: CheckPayment, SetSeatBlock.
+MailJob: SetMail.
+HoldJob: ExpireOrders.
+
+Thủ tục dùng SQL SECURITY DEFINER của tài khoản cài đặt. Giữ tài khoản
+definer tồn tại; triển khai thật nên dùng chủ sở hữu riêng, đủ quyền cần
+thiết. Không cấp ALL/SELECT/INSERT/UPDATE/DELETE hoặc EXECUTE toàn database
+cho các kết nối ứng dụng; quyền từ role không thu hồi quyền rộng đã được
+cấp riêng trước đó. Script không tạo login, không gán role cho login nào.
+Việc xác thực mật khẩu Argon2id/bcrypt thực hiện ở Backend; CHECK chỉ
+kiểm tra dạng chuỗi hash cơ bản, không chứng minh hash là hợp lệ/mạnh.
+
+Mỗi lời gọi là một giao dịch hoàn chỉnh, dùng READ COMMITTED và cùng
+named lock. Không bọc CALL trong START TRANSACTION của bên gọi; thủ tục
+sẽ báo lỗi trước khi tạo giao dịch mới. Khi dùng pool, mỗi lời gọi phải
+giữ cùng một kết nối tới khi kết thúc. Khóa này phù hợp đồ án/demo,
+chưa phải thiết kế bán vé tải lớn hoặc cụm nhiều MySQL server.
+
+NewOrder tự dọn HELD quá hạn. Để danh sách luôn cập nhật, sau này cần
+tác vụ Backend gọi ExpireOrders định kỳ; script chưa bật event scheduler.
+Không tự thay sơ đồ/vùng/ghế đã có lịch sử; tạo sơ đồ mới khi cần đổi cấu
+trúc. Khi nhập SVG, kiểm tra X<=Width, Y<=Height ở phần quản trị sau này.
+
+VÍ DỤ GỌI (thay Id bằng dữ liệu thật)
+CALL NewOrder(1,1,'Nguyen An','0901234567','an@example.test',
+              1,2,NULL,NULL,NULL,NULL,@OrderId);
+SELECT @OrderId;
+CALL SendPayment(1,@OrderId);
+CALL CheckPayment(3,@OrderId,1,'Demo check');
+CALL SetMail(@OrderId,1,NULL);
+
+KIỂM TRA
+Đã chạy tệp gộp thực tế trên MySQL Community Server 26.10.0 trong một
+instance tạm riêng (port 33317), không dùng/sửa database của dịch vụ MySQL
+đang có trên máy. Chi tiết ở SQL/KIEM_TRA.txt. Sau kiểm tra, instance tạm
+được tắt và thư mục dữ liệu thử được dọn.
+
+TÀI LIỆU MYSQL
+https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html
+https://dev.mysql.com/doc/refman/8.4/en/locking-functions.html
+https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html
+https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html
