@@ -1,0 +1,23 @@
+KIỂM TRA MYSQL — 01/12/2026
+
+MySQL Community Server 26.10.0, instance tạm riêng tại 127.0.0.1:33317.
+Đã chạy tệp gộp từ đầu trong database thử và kiểm tra thực tế:
+
+PASS: standalone install, 12 core tables
+PASS: rerun stops without dropping data
+PASS: six seats, area price, frozen order total
+PASS: review past 24 hours, paid, sold, repeat calls, mail state
+PASS: hold end, seat history, reject and release
+PASS: negative rules, unique active order, holder FK, wrong map/time, plain password, outer transaction guard
+PASS: app role can book and void, but cannot read hashes, write tables or approve
+PASS: two connections, second buyer waits 3031 ms then cannot take held seat
+
+Schema có đúng 12 bảng InnoDB, dùng utf8mb4 và DATETIME(3) UTC.
+Đã kiểm tra quyền ứng dụng bằng tài khoản SQL tạm chỉ có role ShopApp.
+Khóa duy nhất thay filtered index và các FK ghép đều đã kiểm tra bằng
+các tình huống cố tình chèn sai. Tài khoản SQL kiểm tra được xóa sau bài thử.
+
+Đây là kiểm tra schema, thủ tục, tính đúng đắn và cạnh tranh hai kết nối;
+chưa phải kiểm tra tải lớn, đăng nhập thực, email thực hoặc ngân hàng.
+Dữ liệu đã có trong SQL Server không tự chuyển sang MySQL. Không sửa
+dịch vụ MySQL đang có trên máy; chỉ chạy instance tạm rồi tắt và dọn.
