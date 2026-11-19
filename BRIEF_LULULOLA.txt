@@ -1,0 +1,654 @@
+﻿BRIEF ĐỒ ÁN 4 — LULULOLA
+Website xem lịch diễn và đặt ghế nghe nhạc
+Ngày cập nhật: 08/12/2026
+Nguồn đối chiếu: SQL/Lululola.sql, BE/src, FE/src.
+Tài liệu mô tả cả thiết kế nghiệp vụ và tình trạng triển khai hiện tại.
+Các mục ghi “cần làm” chưa phải chức năng đã chạy hoàn chỉnh.
+
+1. MỤC TIÊU VÀ PHẠM VI
+======================
+Xây dựng ứng dụng cho phép khách xem chương trình, chọn suất diễn,
+chọn ghế, tạo đơn và gửi yêu cầu xác nhận thanh toán.
+Admin duyệt thanh toán thủ công trong bản demo.
+Sau khi được duyệt, hệ thống gửi email xác nhận/biên nhận cho người mua.
+
+Công nghệ và cấu trúc:
+- FE: React, TypeScript, Vite; file giao diện .tsx, function component.
+- BE: Node.js, TypeScript, Express, mysql2.
+- Database: MySQL; Workbench là công cụ mở, quản lý và chạy SQL.
+- Thư mục hiện tại: DoAn4/FE, DoAn4/BE, DoAn4/SQL.
+- File tạo database duy nhất: SQL/Lululola.sql.
+- Database đang kết nối: lululola.
+- Không tích hợp ngân hàng thật, webhook hay JSON giao dịch ngân hàng.
+- Không có bảng riêng cho vé, gửi mail, phân quyền, khuyến mãi hoặc hoàn tiền.
+- Giữ đúng 12 bảng lõi; trạng thái mail nằm trong Orders.
+
+2. VAI TRÒ VÀ CHỨC NĂNG
+========================
+2.1. Khách chưa đăng nhập
+- Xem trang chủ, danh sách chương trình và lịch diễn.
+- Xem tên, mô tả, ảnh, địa điểm, thời gian và giá vé từ mức thấp nhất.
+- Tìm kiếm/lọc ở giao diện.
+- Xem thông tin ghế; phải đăng nhập trước khi tạo đơn.
+
+2.2. Người dùng đã đăng nhập
+- Xem và cập nhật thông tin liên hệ theo phạm vi sẽ triển khai.
+- Chọn một suất diễn, chọn từ 1 đến 6 ghế còn trống.
+- Nhập tên người mua, số điện thoại, email nhận biên nhận.
+- Tạo đơn và giữ ghế 15 phút.
+- Xem QR demo và nhấn “Tôi đã thanh toán” trước khi hết hạn giữ ghế.
+- Xem trạng thái đơn của mình.
+- Hủy đơn đang giữ ghế; không tự hủy đơn đang chờ admin duyệt.
+- Nhận email khi admin đã chấp nhận thanh toán.
+
+2.3. Admin
+- Quản lý chương trình, địa điểm và suất diễn.
+- Quản lý sơ đồ ghế, vùng ghế, tọa độ và bảng giá.
+- Tạo danh sách ghế cho từng suất diễn trước khi mở đặt vé.
+- Khóa/mở ghế trống theo từng suất.
+- Xem các đơn chờ xác nhận, thông tin khách và số tiền.
+- Duyệt hoặc từ chối thanh toán; ghi người duyệt, thời điểm và ghi chú.
+- Theo dõi đơn đã bán và trạng thái gửi email.
+- Các màn hình/API quản trị phần lớn vẫn cần làm.
+
+2.4. Tác vụ tự động của Backend
+- Chạy dọn đơn HELD hết hạn theo lịch.
+- Gửi email cho đơn PAID có MailState WAIT/FAIL và cập nhật kết quả.
+- Xác thực người dùng, kiểm tra quyền và quyền sở hữu đơn trên server.
+- Đây là các tác vụ cần triển khai; SQL không tự gửi email.
+
+3. QUY TẮC NGHIỆP VỤ ĐÃ CHỐT
+==============================
+01. Chỉ tài khoản đang bật mới được đặt vé.
+02. Một đơn chỉ thuộc một suất diễn.
+03. Mỗi đơn có từ 1 đến 6 ghế khác nhau.
+04. Mỗi người dùng chỉ có một đơn hoạt động tại một thời điểm.
+    Đơn hoạt động là HELD hoặc REVIEW.
+05. Giữ ghế đúng 15 phút kể từ MadeAt; HoldUntil = MadeAt + 15 phút.
+06. Không cho tạo đơn mới từ thời điểm còn 2 giờ trước giờ diễn.
+    Điều kiện cho phép: giờ UTC hiện tại < StartAt - 2 giờ.
+    Quy tắc này chặn tạo đơn mới; không tự đóng đơn đang REVIEW.
+07. Giá phụ thuộc vùng ghế và suất diễn.
+08. Chốt giá vào OrderSeats.Price lúc tạo đơn.
+    Sửa SeatPrices sau đó không làm đổi giá đã chốt trong đơn.
+09. Ghế được vẽ theo X/Y trên SeatMaps.Width/Height.
+10. QR chỉ phục vụ demo; nhấn nút báo thanh toán không chứng minh đã nhận tiền.
+11. Khách phải báo thanh toán khi đơn còn HELD và chưa hết HoldUntil.
+12. Khi khách báo thanh toán, đơn và ghế chuyển REVIEW.
+    REVIEW tương đương tên nghiệp vụ UNDER_REVIEW.
+13. Admin có mục tiêu duyệt trong 24 giờ tính từ Payments.SentAt.
+    Đây không phải hạn tự động hủy hoặc tự động nhả ghế.
+14. Đơn REVIEW tiếp tục giữ ghế khi đã qua mốc 15 phút.
+15. Duyệt thành công: Orders.PAID, ShowSeats.SOLD, Payments.OK.
+16. Từ chối: Orders.REJECTED, Payments.NO; ghế trở lại AVAILABLE.
+17. Chỉ gửi email xác nhận/biên nhận sau khi đơn PAID.
+18. Tên, phone và email trong Orders là bản lưu tại thời điểm mua;
+    sửa hồ sơ Users không sửa dữ liệu người mua trong đơn cũ.
+19. Một ghế của một suất chỉ có một người giữ/đơn sở hữu hiện tại.
+20. Cho phép lưu nhiều lần đặt trong lịch sử OrderSeats của cùng một ghế,
+    ví dụ đơn trước đã hết hạn rồi khách khác đặt lại.
+21. Không tự sửa thời gian, sơ đồ hoặc giá trị lịch sử của suất đã có giao dịch
+    nếu làm sai quan hệ ghế/đơn. Backend quản trị cần kiểm tra trước khi sửa.
+22. Hoàn tiền, chuyển vé, đổi ghế sau thanh toán và hóa đơn thuế điện tử
+    chưa thuộc phạm vi đã triển khai/chốt trong schema này.
+
+4. QUY ƯỚC DỮ LIỆU
+====================
+- Tên database, bảng, cột và procedure dùng tiếng Anh ngắn, nhất quán.
+- SQL viết tên bảng như Users, ShowTimes; trên máy Windows đang thấy
+  các tên tương ứng dạng chữ thường. Không đổi tên tùy ý khi chuyển máy.
+- PK = khóa chính; FK = khóa ngoại; UQ = giá trị/tổ hợp không trùng.
+- Trừ khi ghi NULL, cột trong phần mô tả là bắt buộc có giá trị.
+- ID dùng BIGINT; Id riêng tự tăng ở các bảng có Id.
+- Bảng nối dùng khóa chính gồm nhiều cột, không thêm Id không cần thiết.
+- Thời gian dùng DATETIME(3), quy ước lưu UTC.
+  DATETIME không tự mang múi giờ; Backend phải đổi đúng trước khi ghi.
+- FE hiển thị giờ Việt Nam theo Asia/Ho_Chi_Minh.
+- Giá/tiền VND: DECIMAL(18,0), không dùng FLOAT.
+- Tọa độ và kích thước: DECIMAL(10,2).
+- MySQL dùng VARCHAR với utf8mb4 để lưu tiếng Việt/Unicode;
+  không dùng cú pháp NVARCHAR/DATETIME2 của SQL Server.
+- BOOLEAN trong MySQL là kiểu số tương đương TINYINT(1).
+- Engine InnoDB; collation utf8mb4_0900_ai_ci.
+- mysql2 giữ BIGINT và DECIMAL dạng chuỗi để tránh mất độ chính xác.
+  API trả id/giá dạng chuỗi; FE cần ánh xạ kiểu dữ liệu phù hợp.
+
+5. ĐỐI CHIẾU TÊN BẢNG
+=======================
+Tên cũ/nhóm tên ban đầu                 Tên dùng trong SQL
+Users                                  Users
+Venues / Places                        Places
+Shows                                  Shows
+ShowSchedules / ShowTimes              ShowTimes
+SeatLayouts / SeatMaps                 SeatMaps
+SeatZones / Areas                      Areas
+Seats                                  Seats
+ScheduleZonePrices / SeatPrices        SeatPrices
+ScheduleSeats / ShowSeats              ShowSeats
+Orders                                 Orders
+OrderSeats                             OrderSeats
+Payments                               Payments
+
+6. DATA DICTIONARY — ĐÚNG 12 BẢNG
+==================================
+
+6.1. Users — Tài khoản
+Mục đích: lưu tài khoản người dùng và admin.
+Cột:
+- Id: BIGINT, PK, tự tăng.
+- Name: VARCHAR(100), tên hiển thị, không được rỗng sau khi bỏ khoảng trắng.
+- Email: VARCHAR(254), UQ, email đăng nhập.
+- Phone: VARCHAR(20), NULL, số điện thoại trong hồ sơ.
+- PasswordHash: VARCHAR(255), ascii_bin, chuỗi hash mật khẩu.
+- Role: VARCHAR(10), mặc định USER; nhận USER hoặc ADMIN.
+- Enabled: BOOLEAN, mặc định 1; 1 bật, 0 tắt.
+- MadeAt: DATETIME(3), mặc định UTC hiện tại.
+Ràng buộc:
+- Email không trùng; Backend chuẩn hóa chữ thường và bỏ khoảng trắng.
+- CHECK email chỉ kiểm tra dạng cơ bản; Backend vẫn cần xác thực dữ liệu.
+- Hash dài tối thiểu 60 ký tự, có tiền tố Argon2id hoặc bcrypt hợp lệ theo CHECK.
+  CHECK không tự tạo hash và không xác nhận hash có thể đăng nhập.
+- Không lưu mật khẩu người dùng ở dạng đọc được.
+Quan hệ: một user có nhiều Orders; một admin có thể duyệt nhiều Payments.
+
+6.2. Places — Địa điểm
+Mục đích: lưu nơi tổ chức biểu diễn.
+- Id: BIGINT, PK, tự tăng.
+- Name: VARCHAR(150), tên địa điểm.
+- Address: VARCHAR(300), địa chỉ.
+- Enabled: BOOLEAN, mặc định 1; chỉ nhận 0/1.
+Quan hệ: một Places có nhiều SeatMaps.
+Khi tắt địa điểm, NewOrder không cho tạo đơn mới tại nơi đó.
+
+6.3. Shows — Chương trình
+Mục đích: lưu thông tin chung của chương trình, khác với từng lần diễn.
+- Id: BIGINT, PK, tự tăng.
+- Name: VARCHAR(200), tên chương trình.
+- Info: VARCHAR(2000), NULL, mô tả.
+- ImageUrl: VARCHAR(1000), NULL, đường dẫn ảnh.
+- Enabled: BOOLEAN, mặc định 1; chỉ nhận 0/1.
+Quan hệ: một Shows có nhiều ShowTimes.
+Hiện chưa có cột ca sĩ riêng, thể loại, nhãn quảng cáo hay màu giao diện.
+Các trường type/note/theme/label trong FE mẫu không phải cột SQL hiện có.
+
+6.4. ShowTimes — Suất diễn
+Mục đích: xác định chương trình diễn khi nào và dùng sơ đồ nào.
+- Id: BIGINT, PK, tự tăng.
+- ShowId: BIGINT, FK đến Shows.Id.
+- SeatMapId: BIGINT, FK đến SeatMaps.Id.
+- StartAt: DATETIME(3), giờ bắt đầu UTC.
+- EndAt: DATETIME(3), giờ kết thúc UTC.
+- State: VARCHAR(10), mặc định OPEN; nhận OPEN/CLOSED.
+Ràng buộc:
+- EndAt > StartAt.
+- UQ(Id, SeatMapId) dùng làm khóa đích cho FK tổ hợp.
+- OPEN chưa đủ để được đặt: NewOrder còn kiểm tra mốc trước giờ diễn 2 giờ.
+- Schema chưa tự ngăn hai suất trùng giờ tại cùng địa điểm/sơ đồ.
+  Backend quản trị cần xử lý nếu nghiệp vụ yêu cầu.
+Quan hệ: có nhiều SeatPrices, ShowSeats và Orders.
+
+6.5. SeatMaps — Sơ đồ ghế
+Mục đích: lưu khung sơ đồ được dùng cho một hoặc nhiều suất.
+- Id: BIGINT, PK, tự tăng.
+- PlaceId: BIGINT, FK đến Places.Id.
+- Name: VARCHAR(100), tên sơ đồ.
+- Width: DECIMAL(10,2), chiều rộng > 0.
+- Height: DECIMAL(10,2), chiều cao > 0.
+Quan hệ: thuộc một địa điểm, có nhiều Areas và Seats.
+FE có thể dùng SVG viewBox theo Width/Height.
+Schema không lưu toàn bộ chuỗi SVG; FE vẽ từ kích thước, vùng và tọa độ.
+
+6.6. Areas — Vùng ghế
+Mục đích: chia sơ đồ thành các vùng như Front, Back.
+- Id: BIGINT, PK, tự tăng.
+- SeatMapId: BIGINT, FK đến SeatMaps.Id.
+- Name: VARCHAR(50), tên vùng.
+- Color: VARCHAR(7), màu dạng #RRGGBB.
+Ràng buộc:
+- UQ(SeatMapId, Name): không trùng tên vùng trong cùng sơ đồ.
+- UQ(Id, SeatMapId): khóa đích để kiểm tra vùng đúng sơ đồ.
+- CHECK Color đúng mẫu mã màu hex.
+Quan hệ: có nhiều Seats và nhiều giá theo suất trong SeatPrices.
+Giá không đặt trực tiếp trong Areas vì mỗi suất có thể có giá khác nhau.
+
+6.7. Seats — Ghế gốc
+Mục đích: lưu tên ghế và vị trí cố định trên sơ đồ.
+- Id: BIGINT, PK, tự tăng.
+- SeatMapId: BIGINT, mã sơ đồ.
+- AreaId: BIGINT, mã vùng.
+- Name: VARCHAR(20), tên như A1, A2.
+- X: DECIMAL(10,2), tọa độ ngang >= 0.
+- Y: DECIMAL(10,2), tọa độ dọc >= 0.
+Ràng buộc:
+- FK(AreaId, SeatMapId) đến Areas(Id, SeatMapId).
+- UQ(SeatMapId, Name): tên ghế không trùng trong sơ đồ.
+- UQ(Id, SeatMapId, AreaId): khóa đích cho ShowSeats.
+- SQL chưa kiểm tra X <= Width hoặc Y <= Height; Backend quản trị cần kiểm tra.
+Quan hệ: cùng một ghế gốc xuất hiện ở nhiều suất qua ShowSeats.
+Không lưu trạng thái đã bán tại Seats vì trạng thái phụ thuộc suất diễn.
+
+6.8. SeatPrices — Giá vùng theo suất
+Mục đích: một giá cho một vùng tại một suất diễn.
+- ShowTimeId: BIGINT, thành phần PK.
+- AreaId: BIGINT, thành phần PK.
+- SeatMapId: BIGINT, dùng kiểm tra đúng sơ đồ.
+- Price: DECIMAL(18,0), VND.
+Ràng buộc:
+- PK(ShowTimeId, AreaId): mỗi vùng chỉ có một giá tại một suất.
+- FK(ShowTimeId, SeatMapId) đến ShowTimes(Id, SeatMapId).
+- FK(AreaId, SeatMapId) đến Areas(Id, SeatMapId).
+- UQ(ShowTimeId, AreaId, SeatMapId): khóa đích cho ShowSeats.
+- 0 <= Price <= 1.000.000.000.000.
+Ví dụ: Front của suất A giá 500.000, Front của suất B giá 450.000.
+
+6.9. ShowSeats — Ghế hiện tại theo suất
+Mục đích: nguồn dữ liệu chính để biết ghế nào đang trống/đang được giữ/đã bán.
+- ShowTimeId: BIGINT, thành phần PK.
+- SeatId: BIGINT, thành phần PK.
+- SeatMapId: BIGINT, mã sơ đồ.
+- AreaId: BIGINT, mã vùng.
+- State: VARCHAR(10), mặc định AVAILABLE.
+- OrderId: BIGINT, NULL, đơn đang giữ/sở hữu ghế hiện tại.
+Ràng buộc:
+- PK(ShowTimeId, SeatId): mỗi ghế chỉ có một dòng hiện tại trong một suất.
+- FK(SeatId, SeatMapId, AreaId) đến Seats(Id, SeatMapId, AreaId).
+- FK(ShowTimeId, AreaId, SeatMapId) đến SeatPrices.
+- FK(OrderId, ShowTimeId, SeatId) đến OrderSeats.
+- AVAILABLE/BLOCKED bắt buộc OrderId NULL.
+- HELD/REVIEW/SOLD bắt buộc OrderId có giá trị.
+Trạng thái:
+AVAILABLE = trống; HELD = giữ 15 phút; REVIEW = chờ duyệt;
+SOLD = đã bán; BLOCKED = admin khóa.
+Phải tạo các dòng ShowSeats và SeatPrices trước khi người dùng đặt suất đó.
+
+6.10. Orders — Đơn hàng
+Mục đích: lưu giao dịch mua và thông tin người mua tại thời điểm đặt.
+- Id: BIGINT, PK, tự tăng.
+- UserId: BIGINT, FK đến Users.Id.
+- ShowTimeId: BIGINT, FK đến ShowTimes.Id.
+- BuyerName: VARCHAR(100), tên người mua.
+- Phone: VARCHAR(20), số điện thoại khi mua.
+- Email: VARCHAR(254), email nhận xác nhận/biên nhận.
+- State: VARCHAR(10), mặc định HELD.
+- Active: BOOLEAN, mặc định 1, dấu đơn hoạt động.
+- Total: DECIMAL(18,0), tổng tiền >= 0.
+- MadeAt: DATETIME(3), thời điểm tạo.
+- HoldUntil: DATETIME(3), bằng MadeAt cộng đúng 15 phút.
+- PaidAt: DATETIME(3), NULL, thời điểm admin xác nhận đã thanh toán.
+- MailState: VARCHAR(10), mặc định NONE.
+- MailAt: DATETIME(3), NULL, thời điểm gửi mail thành công.
+- MailNote: VARCHAR(500), NULL, ghi chú/lỗi gửi email.
+- ActiveUser: BIGINT, NULL, cột sinh tự động VIRTUAL.
+  Nếu Active=1 thì bằng UserId, ngược lại NULL; không tự ghi cột này.
+Ràng buộc:
+- UQ(Id, ShowTimeId): khóa đích cho OrderSeats.
+- UQ trên ActiveUser: mỗi user tối đa một đơn hoạt động.
+- HELD/REVIEW có Active=1; PAID/EXPIRED/VOID/REJECTED có Active=0.
+- Chỉ PAID có PaidAt và PaidAt >= MadeAt.
+- Đơn chưa PAID: MailState NONE, MailAt NULL.
+- Đơn PAID: MailState WAIT/FAIL với MailAt NULL hoặc SENT có MailAt >= PaidAt.
+- Tổng tiền khớp chi tiết được procedure kiểm tra trong luồng thanh toán;
+  CHECK không tự tính tổng từ bảng khác.
+Trạng thái mail: NONE chưa gửi/chưa đủ điều kiện; WAIT chờ gửi;
+SENT đã gửi; FAIL gửi lỗi.
+
+6.11. OrderSeats — Chi tiết và lịch sử ghế trong đơn
+Mục đích: giữ danh sách ghế của mỗi đơn và giá đã chốt.
+- OrderId: BIGINT, thành phần PK.
+- ShowTimeId: BIGINT, thành phần PK.
+- SeatId: BIGINT, thành phần PK.
+- Slot: TINYINT, vị trí 1..6 trong đơn.
+- Price: DECIMAL(18,0), giá snapshot của ghế.
+Ràng buộc:
+- PK(OrderId, ShowTimeId, SeatId): không lặp một ghế trong cùng đơn.
+- UQ(OrderId, Slot), CHECK Slot từ 1 đến 6: tối đa 6 dòng trong một đơn.
+- FK(OrderId, ShowTimeId) đến Orders(Id, ShowTimeId):
+  các ghế của đơn phải cùng suất với đơn.
+- FK(ShowTimeId, SeatId) đến ShowSeats.
+- 0 <= Price <= 1.000.000.000.000.
+- Không có UQ(ShowTimeId, SeatId) vĩnh viễn ở đây.
+  Ghế của đơn hết hạn vẫn được giữ trong lịch sử và được đặt lại ở đơn khác.
+NewOrder bảo đảm ít nhất một ghế; ràng buộc tối đa 6 không tự bảo đảm tối thiểu 1.
+
+6.12. Payments — Yêu cầu và kết quả duyệt thanh toán
+Mục đích: lưu việc khách báo thanh toán và quyết định của admin.
+- Id: BIGINT, PK, tự tăng.
+- OrderId: BIGINT, FK đến Orders.Id, UQ.
+- Amount: DECIMAL(18,0), số tiền >= 0.
+- State: VARCHAR(10), mặc định WAIT; nhận WAIT/OK/NO.
+- SentAt: DATETIME(3), lúc khách nhấn “Tôi đã thanh toán”.
+- CheckAt: DATETIME(3), NULL, lúc duyệt/từ chối.
+- CheckBy: BIGINT, NULL, FK đến Users.Id, admin xử lý.
+- Note: VARCHAR(500), NULL, ghi chú.
+Ràng buộc:
+- Một đơn có tối đa một dòng Payments; trước khi khách báo có thể chưa có.
+- WAIT: CheckAt và CheckBy đều NULL.
+- OK/NO: CheckAt, CheckBy đều có; CheckAt >= SentAt.
+- Procedure kiểm tra CheckBy là ADMIN đang bật và Amount khớp Orders.Total.
+- Không có mã giao dịch ngân hàng hay JSON giao dịch trong bảng.
+- Việc được duyệt do admin xác nhận thủ công, không phải xác minh tự động.
+
+7. QUAN HỆ VÀ KHÓA NGOẠI
+==========================
+Quan hệ nghiệp vụ:
+Users 1 -> nhiều Orders
+Places 1 -> nhiều SeatMaps
+Shows 1 -> nhiều ShowTimes
+SeatMaps 1 -> nhiều Areas
+Areas 1 -> nhiều Seats
+SeatMaps 1 -> nhiều ShowTimes
+ShowTimes 1 -> nhiều SeatPrices
+ShowTimes 1 -> nhiều ShowSeats
+ShowTimes 1 -> nhiều Orders
+Orders 1 -> nhiều OrderSeats (luồng hợp lệ: từ 1 đến 6)
+Orders 1 -> 0 hoặc 1 Payments
+Users 1 -> nhiều Payments qua CheckBy (người duyệt)
+
+Danh sách đủ 16 FK theo SQL:
+01. SeatMaps.PlaceId -> Places.Id
+02. Areas.SeatMapId -> SeatMaps.Id
+03. Seats(AreaId,SeatMapId) -> Areas(Id,SeatMapId)
+04. ShowTimes.ShowId -> Shows.Id
+05. ShowTimes.SeatMapId -> SeatMaps.Id
+06. SeatPrices(ShowTimeId,SeatMapId) -> ShowTimes(Id,SeatMapId)
+07. SeatPrices(AreaId,SeatMapId) -> Areas(Id,SeatMapId)
+08. Orders.UserId -> Users.Id
+09. Orders.ShowTimeId -> ShowTimes.Id
+10. ShowSeats(SeatId,SeatMapId,AreaId) -> Seats(Id,SeatMapId,AreaId)
+11. ShowSeats(ShowTimeId,AreaId,SeatMapId)
+    -> SeatPrices(ShowTimeId,AreaId,SeatMapId)
+12. OrderSeats(OrderId,ShowTimeId) -> Orders(Id,ShowTimeId)
+13. OrderSeats(ShowTimeId,SeatId) -> ShowSeats(ShowTimeId,SeatId)
+14. ShowSeats(OrderId,ShowTimeId,SeatId)
+    -> OrderSeats(OrderId,ShowTimeId,SeatId)
+15. Payments.OrderId -> Orders.Id
+16. Payments.CheckBy -> Users.Id
+
+Vòng FK ShowSeats <-> OrderSeats được xử lý như sau:
+- Tạo ShowSeats trước với OrderId cho phép NULL.
+- Tạo OrderSeats sau.
+- Thêm FK từ ShowSeats sang OrderSeats bằng ALTER TABLE cuối cùng.
+- Khi đặt: tạo Orders -> thêm OrderSeats -> gán OrderId vào ShowSeats.
+- Khi nhả ghế: xóa liên kết hiện tại bằng OrderId=NULL;
+  giữ nguyên lịch sử OrderSeats.
+- Không dùng xóa dây chuyền để làm mất lịch sử mua.
+
+8. LUỒNG TRẠNG THÁI
+=====================
+8.1. Đặt và thanh toán thành công
+Chọn suất/ghế -> NewOrder:
+  Orders HELD / Active=1
+  ShowSeats HELD / OrderId=đơn hiện tại
+  OrderSeats lưu ghế, slot và giá
+  Chưa tạo Payments
+
+Khách nhấn đã thanh toán đúng hạn -> SendPayment:
+  Orders REVIEW / Active=1
+  ShowSeats REVIEW
+  Payments WAIT, có SentAt
+  Ghế tiếp tục được giữ cho tới khi admin xử lý
+
+Admin chấp nhận -> CheckPayment(approve=1):
+  Orders PAID / Active=0 / có PaidAt / MailState WAIT
+  ShowSeats SOLD / vẫn giữ OrderId
+  Payments OK / có CheckBy, CheckAt
+
+Backend gửi email -> SetMail:
+  Thành công: MailState SENT, có MailAt
+  Thất bại: MailState FAIL, MailAt NULL, lưu MailNote
+
+8.2. Các nhánh khác
+- HELD + hết HoldUntil + chạy dọn hạn:
+  Orders EXPIRED / Active=0; ghế AVAILABLE / OrderId NULL.
+- HELD + người mua hủy trước hạn:
+  Orders VOID / Active=0; ghế AVAILABLE / OrderId NULL.
+- Hủy khi đã hết hạn giữ: procedure ghi EXPIRED.
+- REVIEW + admin từ chối:
+  Orders REJECTED / Active=0; Payments NO;
+  ghế AVAILABLE / OrderId NULL; không gửi biên nhận đã thanh toán.
+- AVAILABLE <-> BLOCKED do admin; không khóa ghế HELD/REVIEW/SOLD.
+
+9. PROCEDURE ĐÃ CÓ TRONG SQL
+==============================
+Có 9 procedure, gồm 1 hàm hỗ trợ nội bộ và 8 procedure còn lại:
+
+ClearHolds(p_Now)
+- Nội bộ; nhả ghế HELD và chuyển đơn HELD hết hạn thành EXPIRED.
+- Không cấp quyền trực tiếp cho vai trò ứng dụng.
+
+ExpireOrders()
+- Bọc giao dịch/khóa và gọi ClearHolds với UTC hiện tại.
+- Backend cần lên lịch chạy định kỳ; schema hiện không tạo lịch tự chạy.
+
+NewOrder(userId, showTimeId, buyerName, phone, email,
+         seat1, seat2, seat3, seat4, seat5, seat6, OUT orderId)
+- Kiểm tra tài khoản, đơn hoạt động, cửa sổ đặt mới và thông tin người mua.
+- Kiểm tra 1..6 ghế khác nhau, còn trống, có giá đúng vùng/suất.
+- Tạo đơn, lưu chi tiết và giữ ghế.
+- Truyền NULL cho các ghế không dùng; luôn đủ sáu tham số ghế.
+- Giá và tổng tiền lấy từ database, không tin giá FE gửi lên.
+
+SendPayment(userId, orderId)
+- Kiểm tra chủ đơn, tài khoản bật và hạn giữ ghế.
+- Tạo Payments WAIT và chuyển đơn/ghế sang REVIEW.
+- Gọi lại khi đơn đã REVIEW/PAID không tạo thêm bản thanh toán.
+
+CheckPayment(adminId, orderId, approve, note)
+- approve=1 chấp nhận; approve=0 từ chối.
+- Kiểm tra admin và sự khớp giữa đơn, tiền và ghế.
+- Ghi kết quả duyệt, cập nhật ghế, đơn và trạng thái mail.
+- Gọi lại với cùng kết quả đã ghi không tạo quyết định mới.
+
+VoidOrder(userId, orderId)
+- Người mua hủy đơn của chính mình đang HELD.
+- Nhả ghế, kết thúc đơn; không cho hủy REVIEW/PAID qua procedure này.
+
+SetSeatBlock(adminId, showTimeId, seatId, blocked)
+- blocked=1 khóa; blocked=0 mở.
+- Chỉ xử lý ghế AVAILABLE/BLOCKED, không có OrderId.
+
+SetMail(orderId, sent, note)
+- Chỉ xử lý đơn PAID.
+- sent=1 ghi SENT và MailAt; sent=0 ghi FAIL.
+- Không ghi đè trạng thái đã SENT.
+- Chỉ lưu kết quả; không kết nối Gmail/SMTP hay thực sự gửi email.
+
+SeedDemo()
+- Tùy chọn thêm dữ liệu thử: 3 user đang tắt, 1 địa điểm,
+  1 sơ đồ, 2 vùng, 8 ghế, 1 chương trình, 2 suất và giá/ghế theo suất.
+- Hash user demo là chuỗi giả để kiểm tra schema, không dùng đăng nhập thật.
+- Có một suất gần giờ để thử điều kiện ngừng đặt trước 2 giờ.
+- Không tự gọi mặc định; không chạy lại nếu dữ liệu demo đã tồn tại.
+
+10. CHỐNG ĐẶT TRÙNG VÀ CHỈ MỤC
+================================
+- Các procedure thay đổi nghiệp vụ dùng transaction và khóa GET_LOCK
+  theo tên database + '.Sales', chờ tối đa 10 giây.
+- Khi lỗi: rollback nếu đã mở transaction và giải phóng khóa.
+- Khi thành công: commit rồi giải phóng khóa.
+- Mức cô lập dùng READ COMMITTED.
+- Procedure công khai tự quản lý transaction:
+  Backend không bọc CALL trong transaction đang mở.
+- Khóa trên toàn luồng bán của database phù hợp bản demo,
+  nhưng có thể thành điểm chờ khi lượng đặt vé tăng.
+- Chỉ viết dữ liệu đặt/duyệt qua các luồng được kiểm soát.
+  Viết UPDATE trực tiếp có thể bỏ qua quy tắc nghiệp vụ của procedure.
+- PK ShowSeats bảo đảm một dòng hiện tại cho mỗi ghế/suất.
+- UNIQUE ActiveUser ngăn hai đơn hoạt động cho cùng người dùng.
+- FK tổ hợp ngăn ghế thuộc sai sơ đồ/vùng/suất/đơn.
+- CHECK và UQ hỗ trợ tính hợp lệ; không thay thế xác thực người dùng.
+
+Chỉ mục đáng chú ý:
+- Orders: ActiveUser; (State,HoldUntil); (ShowTimeId,State);
+  (MailState,PaidAt); (UserId,MadeAt).
+- ShowSeats: khóa chính (ShowTimeId,SeatId);
+  (OrderId,ShowTimeId,SeatId); (ShowTimeId,State);
+  (ShowTimeId,AreaId,SeatMapId); (SeatId,SeatMapId,AreaId).
+- OrderSeats: (OrderId,Slot) duy nhất; (ShowTimeId,SeatId) không duy nhất.
+- Payments: OrderId duy nhất; (State,SentAt); CheckBy.
+- ShowTimes: (ShowId,StartAt); (SeatMapId,StartAt).
+- SeatMaps/Seats/SeatPrices có thêm chỉ mục hỗ trợ các FK.
+- Không tạo UNIQUE lịch sử theo riêng ShowTimeId + SeatId trong OrderSeats.
+
+11. PHÂN QUYỀN VÀ BẢO MẬT
+===========================
+- Users.Role là vai trò trong ứng dụng; khác vai trò tài khoản MySQL.
+- Backend lấy userId/adminId từ phiên đăng nhập đã xác thực.
+  Không tin userId/adminId/Role do FE tự gửi để quyết định quyền.
+- SQL SECURITY DEFINER cho các procedure; người triển khai cần quản lý
+  tài khoản DEFINER và quyền của tài khoản kết nối.
+- SQL tạo các role:
+  ShopApp: NewOrder, SendPayment, VoidOrder.
+  ShopAdmin: CheckPayment, SetSeatBlock.
+  MailJob: SetMail.
+  HoldJob: ExpireOrders.
+- Script chưa tạo tài khoản MySQL ứng dụng hoặc gán role cho login.
+- Role trên chỉ có EXECUTE tương ứng, chưa có quyền SELECT cho API đọc.
+  Khi tách tài khoản BE riêng phải cấp quyền đọc cần thiết.
+- Kết nối phát triển hiện dùng cấu hình trong BE/.env.
+  Không chép .env sang FE hoặc commit lên Git.
+- Mật khẩu MySQL trong .env là bí mật kết nối server;
+  khác PasswordHash của người dùng trong Users.
+- Trước khi triển khai thực tế cần tài khoản DB riêng với quyền tối thiểu,
+  xác thực API, kiểm tra quyền và cấu hình bảo mật môi trường chạy.
+- Dữ liệu đầu vào phải được kiểm tra; truy vấn có tham số khi nhận input.
+- Cấu hình hiện cho trao đổi khóa RSA với server trên chính máy
+  (127.0.0.1/localhost/::1); không tự bật cho máy chủ từ xa.
+- Các API đọc hiện chỉ mở trên loopback 127.0.0.1.
+
+12. API VÀ TÌNH TRẠNG TRIỂN KHAI
+==================================
+12.1. Đã có và đã thử kết nối
+- BE kết nối database lululola.
+- Kiểm tra gần nhất xác nhận 12 bảng.
+- GET /api/health/db:
+  kiểm tra kết nối và trả connected, name, tableCount.
+- GET /api/shows:
+  trả danh sách SUẤT diễn tương lai ở trạng thái OPEN,
+  chương trình và địa điểm đang bật; tối đa 100 dòng.
+  Ghép Shows + ShowTimes + SeatMaps + Places + giá thấp nhất.
+  Trường trả về: id (mã suất), showId, name, info, image,
+  startAt, endAt, place, address, price.
+  Có thể trả price=null khi chưa khai báo giá.
+  Endpoint hiện không lọc mốc ngừng đặt 2 giờ;
+  một suất còn hiển thị không có nghĩa còn được tạo đơn.
+- FE có proxy /api -> http://127.0.0.1:3001.
+- FE trang chủ có tìm kiếm, lọc, xem chi tiết trên dữ liệu mẫu.
+- HomePage hiện vẫn import dữ liệu từ FE/src/data/shows.ts.
+  Chưa nối dữ liệu API vào danh sách chương trình trên trang chủ.
+
+12.2. Đã có xử lý ở SQL nhưng chưa có luồng FE–BE hoàn chỉnh
+- Tạo đơn và giữ ghế.
+- Báo đã thanh toán.
+- Admin duyệt/từ chối.
+- Hủy đơn đang giữ.
+- Khóa/mở ghế.
+- Dọn đơn hết hạn.
+- Lưu kết quả gửi mail.
+
+12.3. Cần triển khai tiếp
+- Đăng ký/đăng nhập, tạo và kiểm tra password hash, phiên đăng nhập.
+- API chi tiết suất, sơ đồ, giá và trạng thái ghế.
+- API tạo/xem/hủy đơn có kiểm tra quyền sở hữu.
+- Giao diện chọn ghế SVG và đồng hồ hạn giữ.
+- Trang QR demo và nút báo đã thanh toán.
+- API/màn hình admin duyệt thanh toán, quản lý dữ liệu.
+- Job định kỳ gọi ExpireOrders.
+- Dịch vụ gửi email và job gọi SetMail sau kết quả gửi.
+- Nối trang chủ với dữ liệu thật và ánh xạ id/giá/thời gian.
+- Quy tắc phân loại chương trình vì SQL hiện chưa có cột thể loại.
+- Xử lý tải dữ liệu, danh sách rỗng, lỗi kết nối và tranh chấp ghế.
+- Kiểm thử xuyên suốt FE–BE–MySQL.
+Các chức năng ở 12.3 là kế hoạch, không phải API đã tồn tại.
+
+13. NỘI DUNG EMAIL VÀ QR DỰ KIẾN
+==================================
+QR:
+- Chỉ hiển thị ở bước thanh toán demo của đơn còn hợp lệ.
+- Kèm mã đơn, số tiền, hạn giữ ghế và hướng dẫn nhấn đã thanh toán.
+- Không tự đổi PAID sau khi hiển thị/quét QR.
+- Schema hiện không lưu ảnh QR; Backend/FE sẽ cung cấp ảnh/cấu hình demo.
+
+Email xác nhận/biên nhận:
+- Gửi đến Orders.Email; dùng Orders.BuyerName và Orders.Phone khi cần.
+- Có mã đơn, chương trình, suất diễn, địa điểm, danh sách ghế,
+  giá từng ghế, tổng tiền VND và thời điểm xác nhận thanh toán.
+- Chỉ gửi khi PAID; thông báo đã báo thanh toán không phải biên nhận đã trả tiền.
+- Đây là email xác nhận/biên nhận, chưa phải tích hợp hóa đơn thuế điện tử.
+- Cần cơ chế chống gửi trùng khi job chạy lại hoặc có nhiều worker.
+  SetMail bảo vệ trạng thái SENT trong DB nhưng không tự ngăn
+  hai worker cùng gửi email trước khi cập nhật trạng thái.
+- Bản hiện tại chưa lưu snapshot tên chương trình/địa điểm/giờ diễn
+  trong Orders; các thông tin đó được đọc qua FK.
+  Nếu cần lưu lịch sử nguyên vẹn khi admin sửa dữ liệu, phải chốt
+  quy tắc khóa sửa hoặc bổ sung snapshot trong phạm vi thay đổi sau này.
+
+14. KỊCH BẢN KIỂM THỬ CẦN ĐẠT
+===============================
+01. User chưa đăng nhập không tạo được đơn.
+02. Tài khoản tắt không tạo đơn được.
+03. Không tạo đơn 0 ghế, hơn 6 ghế hoặc chọn lặp ghế.
+04. Không gộp ghế của hai suất vào cùng đơn.
+05. Không tạo đơn thứ hai khi đã có đơn HELD/REVIEW.
+06. Không đặt mới tại hoặc sau StartAt - 2 giờ.
+07. Đặt đúng giá vùng của đúng suất, tổng tiền khớp chi tiết.
+08. Hai kết nối cùng chọn một ghế: chỉ một đơn giữ được ghế.
+09. HELD hết hạn được dọn thành EXPIRED, ghế được đặt lại.
+10. Lịch sử OrderSeats của đơn cũ vẫn còn sau khi ghế được đặt lại.
+11. Báo thanh toán đúng hạn chuyển REVIEW; báo quá hạn bị từ chối.
+12. REVIEW không bị job dọn hạn trả ghế sau 15 phút hoặc sau 24 giờ.
+13. Duyệt thành công đổi đồng bộ Orders/Payments/ShowSeats.
+14. Từ chối trả ghế, kết thúc đơn, ghi người duyệt và ghi chú.
+15. Người thường không được duyệt thanh toán hoặc khóa ghế.
+16. Người mua không xem/hủy/báo thanh toán hộ đơn của người khác.
+17. Gọi lại nút báo thanh toán không tạo thêm Payments.
+18. Chỉ PAID được gửi biên nhận; lỗi mail không làm mất trạng thái PAID.
+19. Không khóa ghế đang HELD/REVIEW/SOLD.
+20. Hiển thị giờ Việt Nam đúng khi dữ liệu lưu UTC.
+21. BIGINT lớn và DECIMAL không bị làm tròn khi qua API.
+22. FK vòng không gây lỗi ở luồng thêm đơn và nhả ghế hợp lệ.
+23. Không gọi procedure bán vé bên trong transaction đang mở.
+24. Không sửa giá/giờ/sơ đồ qua quản trị làm sai đơn đã có.
+
+15. CHẠY VÀ KIỂM TRA TRÊN MÁY
+===============================
+Database:
+- Mở MySQL Workbench và kết nối server MySQL đang chạy.
+- Schema lululola đã được tạo; không chạy lại toàn bộ script tạo database.
+- Không ghi mật khẩu thật vào tài liệu hoặc gửi qua chat.
+
+Terminal 1, chạy tại DoAn4/BE:
+  npm run db:check
+  npm run dev
+
+Terminal 2, chạy tại DoAn4/FE:
+  npm run web
+
+Kiểm tra trực tiếp BE:
+  http://127.0.0.1:3001/api/health/db
+  http://127.0.0.1:3001/api/shows
+
+Kiểm tra kiểu dữ liệu/code:
+  BE: npm run typecheck
+  FE: npm run build
+
+Lưu ý:
+- Workbench không bắt buộc phải mở để ứng dụng chạy;
+  dịch vụ MySQL Server mới là thành phần cần hoạt động.
+- Nếu đổi PORT của BE, cập nhật target trong FE/vite.config.ts.
+- Khởi động lại BE khi đổi .env.
+- Chưa tự thêm tài khoản có thể đăng nhập hoặc tự bật user demo.
+- Không công bố rằng hệ thống đặt vé hoàn chỉnh chỉ vì API kết nối đã chạy.
+
+16. THỨ TỰ PHÁT TRIỂN TIẾP THEO ĐỀ XUẤT
+==========================================
+1) Nối danh sách chương trình trên trang chủ với API thật.
+2) Làm đăng ký/đăng nhập và kiểm tra quyền.
+3) Làm chi tiết suất, sơ đồ ghế và tạo đơn qua NewOrder.
+4) Làm trang đơn/QR và SendPayment.
+5) Làm admin duyệt qua CheckPayment.
+6) Làm dọn hạn, gửi email và theo dõi gửi lỗi.
+7) Kiểm thử đồng thời, quyền truy cập và toàn bộ luồng mua.
+
+File brief này dùng làm tài liệu bàn giao, định hướng code và đối chiếu SQL.
+Khi schema/API thay đổi, cần cập nhật brief theo code thực tế.
