@@ -1,0 +1,450 @@
+﻿WORKFLOW CODE FE VÀ BE — ĐỒ ÁN 4 LULULOLA
+Cập nhật: 09/12/2026
+Đối chiếu với: BRIEF_LULULOLA.txt, SQL/Lululola.sql và code hiện có.
+Mục tiêu: biết làm gì trước, sửa file nào, FE gọi API nào và khi nào được coi là xong.
+Tài liệu này là kế hoạch thực hiện; không tự tạo các chức năng còn thiếu.
+
+1. LUỒNG LÀM VIỆC CHUNG
+========================
+Chọn một chức năng
+  -> Chốt màn hình và dữ liệu cần dùng
+  -> Kiểm tra bảng/procedure SQL đã hỗ trợ
+  -> Chốt API: đường dẫn, dữ liệu vào, dữ liệu ra, quyền và lỗi
+  -> Code BE và thử API riêng
+  -> Code FE, gọi API
+  -> Thử cả luồng FE -> BE -> MySQL -> BE -> FE
+  -> Kiểm tra lỗi, quyền, cập nhật brief và đánh dấu hoàn thành
+  -> Chuyển sang chức năng tiếp theo
+
+Không cần hoàn thành toàn bộ BE rồi mới bắt đầu FE.
+Với mỗi chức năng, làm một phần BE đủ dùng rồi nối ngay màn hình FE tương ứng.
+Nếu FE và BE làm cùng lúc, thống nhất API trước và đánh dấu rõ dữ liệu mẫu.
+
+Phân công:
+- FE: hiển thị, nhập liệu, tương tác, trạng thái đang tải/rỗng/lỗi.
+- BE: đăng nhập, quyền, kiểm tra dữ liệu, nghiệp vụ và truy cập MySQL.
+- SQL: lưu dữ liệu, quan hệ, ràng buộc và procedure đặt/duyệt đơn.
+- FE chỉ gọi BE; không có mật khẩu MySQL trong FE.
+- UserId/adminId phải được BE lấy từ phiên đăng nhập đã xác thực.
+
+2. ĐIỂM BẮT ĐẦU HIỆN TẠI
+==========================
+[ĐÃ CÓ] Schema MySQL 12 bảng và các procedure trong SQL/Lululola.sql.
+[ĐÃ CÓ] BE/src/db.ts: pool kết nối MySQL.
+[ĐÃ CÓ] BE/src/check-db.ts: lệnh kiểm tra database.
+[ĐÃ CÓ] BE/src/server.ts: hai API GET /api/health/db và GET /api/shows.
+[ĐÃ THỬ 08/12] Kết nối lululola có 12 bảng; hai API trả HTTP 200.
+[ĐÃ CÓ] FE trang chủ TypeScript, function component, dữ liệu mẫu.
+[ĐÃ CÓ] Proxy /api từ Vite sang BE cổng 3001.
+[CHƯA CÓ] HomePage lấy danh sách từ API.
+[CHƯA CÓ] API đăng nhập, đặt vé, thanh toán, quản trị và gửi email.
+
+LƯU Ý: Mọi API bên dưới ngoài hai API đã có đều là API đề xuất cần viết.
+Tên file mới cũng là cấu trúc đề xuất, không phải file đã tồn tại.
+
+3. CẤU TRÚC FILE NÊN DÙNG KHI PHÁT TRIỂN
+========================================
+Giữ nguyên các thư mục FE, BE, SQL hiện tại.
+
+BE/src/
+  server.ts                 khởi động server, gắn routes, xử lý lỗi chung
+  db.ts                     cấu hình pool MySQL hiện có
+  check-db.ts               kiểm tra kết nối hiện có
+  routes/                   khai báo đường dẫn API
+    show.routes.ts
+    auth.routes.ts
+    order.routes.ts
+    admin.routes.ts
+  controllers/              nhận request, gọi service, trả response
+    show.controller.ts
+    auth.controller.ts
+    order.controller.ts
+    admin.controller.ts
+  services/                 xử lý nghiệp vụ và gọi SQL/procedure
+    show.service.ts
+    auth.service.ts
+    order.service.ts
+    payment.service.ts
+    mail.service.ts
+  middleware/
+    auth.ts                 xác thực đăng nhập
+    admin.ts                kiểm tra role ADMIN
+    error.ts                chuyển lỗi sang phản hồi an toàn
+  jobs/
+    hold.job.ts             định kỳ gọi ExpireOrders
+    mail.job.ts             lấy đơn chờ gửi và gửi email
+  types/                    kiểu dữ liệu dùng chung trong BE
+
+FE/src/
+  App.tsx                   bố cục và routing khi bổ sung thư viện routing
+  types.ts                  kiểu API và dữ liệu giao diện
+  api/
+    client.ts               hàm fetch dùng chung
+    shows.ts                gọi API chương trình/suất
+    auth.ts                 gọi API tài khoản
+    orders.ts               gọi API đơn/thanh toán
+    admin.ts                gọi API quản trị
+  pages/
+    HomePage.tsx            trang chủ hiện có
+    ShowPage.tsx            chi tiết suất
+    LoginPage.tsx
+    SignUpPage.tsx
+    SeatPage.tsx            chọn ghế
+    OrderPage.tsx           đơn, QR, hạn giữ và báo thanh toán
+    MyOrdersPage.tsx        lịch sử đơn
+    admin/
+      ReviewPage.tsx        duyệt thanh toán
+      ShowsPage.tsx        quản lý chương trình/suất
+      SeatsPage.tsx        quản lý sơ đồ/vùng/ghế/giá
+  component/                giữ tên thư mục component như hiện tại
+    SeatMap.tsx
+    HoldTimer.tsx
+    ...các component sẵn có
+
+Nguyên tắc:
+- Tạo file khi bắt đầu chức năng cần dùng, không tạo hàng loạt file rỗng.
+- Component React viết bằng function, file .tsx.
+- Logic truy vấn không đặt trong component FE.
+- Khi tách server.ts, chuyển hai API hiện có sang routes/controller/service,
+  bảo đảm giữ hành vi cũ.
+- Thêm parse JSON, middleware lỗi và thư viện cần thiết khi viết API nhận dữ liệu.
+- Chưa có router/phiên đăng nhập trong code; phải triển khai trước khi dùng.
+
+4. CÁC GIAI ĐOẠN THỰC HIỆN
+============================
+
+BƯỚC 1 — NỐI TRANG CHỦ VỚI DỮ LIỆU THẬT
+Mục tiêu: chương trình trên trang chủ lấy từ MySQL.
+BE:
+- Giữ GET /api/shows, kiểm tra dữ liệu trả về và các giá trị NULL.
+- Nếu tách file, dùng show.routes.ts/controller/service.
+- Chưa cần thay đổi schema.
+FE:
+- Tạo api/client.ts và api/shows.ts.
+- Thêm kiểu dữ liệu suất diễn riêng trong types.ts.
+- Sửa pages/HomePage.tsx: gọi API, lưu state và xử lý loading/error/empty.
+- Giữ ShowCard.tsx nhưng ánh xạ dữ liệu API sang dữ liệu cần hiển thị.
+- Thay tháng lọc cứng bằng tháng có trong dữ liệu thật.
+- SQL chưa có cột thể loại; tạm ẩn bộ lọc thể loại hoặc thống nhất
+  thay đổi schema sau. Không suy đoán thể loại từ tên chương trình.
+Điểm dễ nhầm:
+- API hiện trả mỗi dòng là MỘT SUẤT; id là ShowTimes.Id.
+- showId mới là Shows.Id.
+- id và price có thể là chuỗi; price có thể NULL.
+- Ngày API là UTC; lọc tháng/hiển thị theo giờ Việt Nam.
+- Không hiển thị giá 0 chỉ vì API chưa có giá.
+- Không âm thầm thay dữ liệu lỗi bằng dữ liệu mẫu.
+Xong khi:
+[ ] Sửa dữ liệu trong MySQL rồi tải lại, trang chủ đổi theo.
+[ ] Thử danh sách rỗng, thiếu ảnh, chưa có giá và BE không chạy.
+[ ] Không còn import danh sách shows mẫu để làm nguồn chính.
+
+BƯỚC 2 — ĐĂNG KÝ, ĐĂNG NHẬP VÀ QUYỀN
+Mục tiêu: BE xác định đúng người mua và admin.
+Bảng: Users.
+API đề xuất:
+- POST /api/auth/sign-up
+- POST /api/auth/login
+- POST /api/auth/logout
+- GET /api/auth/me
+BE:
+- Chuẩn hóa email, kiểm tra dữ liệu, không cho email trùng.
+- Tạo hash Argon2id/bcrypt thật; kiểm tra hash khi đăng nhập.
+- Tài khoản mới luôn USER; không nhận Role=ADMIN từ người đăng ký.
+- Chốt cơ chế phiên đăng nhập. Đề xuất cookie HttpOnly cùng nguồn /api.
+  Cấu hình Secure khi chạy HTTPS; xử lý SameSite/CSRF theo môi trường.
+- Chọn nơi lưu phiên phù hợp; không thêm bảng thứ 13 vào lõi một cách tự ý.
+- Tạo middleware auth và admin.
+- Không trả PasswordHash hoặc mật khẩu DB trong API/log.
+FE:
+- Tạo LoginPage.tsx, SignUpPage.tsx, api/auth.ts.
+- Sửa Header.tsx theo trạng thái đăng nhập.
+- Thêm quản lý trạng thái đăng nhập và routing cần thiết.
+- Khôi phục trạng thái qua /auth/me khi tải lại trang.
+Xong khi:
+[ ] Đăng ký xong có hash thật, đăng nhập được.
+[ ] Tài khoản tắt bị từ chối.
+[ ] Người thường không gọi được API admin.
+[ ] FE báo lỗi rõ khi email trùng/sai đăng nhập.
+[ ] Logout làm phiên cũ mất hiệu lực theo cơ chế đã chọn.
+
+BƯỚC 3 — CHI TIẾT SUẤT VÀ SƠ ĐỒ GHẾ
+Mục tiêu: xem đúng sơ đồ, vùng, giá và trạng thái của một suất.
+Bảng: Shows, ShowTimes, Places, SeatMaps, Areas, Seats, SeatPrices, ShowSeats.
+API đề xuất:
+- GET /api/show-times/:id
+- GET /api/show-times/:id/seats
+BE:
+- Trả chi tiết suất, kích thước sơ đồ, vùng/màu, ghế X/Y, giá và trạng thái.
+- Tính canBook trên server theo State và mốc StartAt - 2 giờ.
+- Trả giờ server nếu FE cần đồng hồ nhất quán.
+- Không trả dữ liệu người mua đang giữ ghế cho người xem khác.
+FE:
+- Tạo ShowPage.tsx, SeatPage.tsx và component/SeatMap.tsx.
+- Vẽ SVG theo Width/Height, X/Y.
+- Phân biệt AVAILABLE, HELD, REVIEW, SOLD, BLOCKED bằng màu/chú giải.
+- Chỉ cho chọn ghế AVAILABLE, tối đa 6 ghế.
+- Làm mới trạng thái khi vào trang và sau lỗi ghế vừa được người khác lấy.
+Xong khi:
+[ ] Hai suất cùng sơ đồ vẫn có trạng thái/giá độc lập.
+[ ] Ghế đã giữ/đã bán/bị khóa không chọn được.
+[ ] Suất ngừng đặt vẫn xem được nhưng không tạo đơn mới.
+[ ] Ghế được vẽ và hiển thị giá đúng.
+
+BƯỚC 4 — TẠO ĐƠN VÀ GIỮ GHẾ 15 PHÚT
+Mục tiêu: tạo đơn thật, tránh đặt trùng.
+Bảng: Users, Orders, OrderSeats, ShowSeats, SeatPrices.
+API đề xuất:
+- POST /api/orders
+  Input: showTimeId, seatIds (1..6), buyerName, phone, email.
+  Không nhận userId, total, price hoặc trạng thái làm dữ liệu đáng tin.
+  Output tối thiểu: orderId, state, total, holdUntil, serverTime.
+- GET /api/orders/:id
+BE:
+- Yêu cầu auth, lấy userId từ phiên.
+- Kiểm tra dữ liệu đầu vào, gọi NewOrder.
+- Dùng cùng một connection cho CALL NewOrder(...,@OrderId) và SELECT @OrderId.
+  Nếu dùng hai pool.query độc lập, có thể sang hai session khác nhau.
+- Không bật multipleStatements chỉ để gộp CALL và SELECT.
+- Không bọc CALL trong transaction đang mở vì procedure tự quản lý transaction.
+- Sau khi có orderId, đọc chi tiết đơn và trả về.
+- GET đơn phải kiểm tra người sở hữu hoặc quyền admin phù hợp.
+- Đổi lỗi nghiệp vụ thành HTTP và thông báo rõ, không lộ SQL/secret.
+FE:
+- Thu thập thông tin mua trên SeatPage.tsx.
+- Gọi api/orders.ts, khóa nút khi request đang gửi.
+- Thành công chuyển OrderPage.tsx; lỗi tranh chấp thì tải lại ghế.
+- Không tự quyết định đặt thành công trước phản hồi BE.
+Xong khi:
+[ ] Đặt từ 1 đến 6 ghế đúng giá.
+[ ] Có một đơn HELD, chi tiết giá và ghế cùng suất.
+[ ] Đơn thứ hai của cùng user bị chặn khi đã có đơn hoạt động.
+[ ] Hai user đồng thời đặt cùng ghế: chỉ một người thành công.
+[ ] Không được xem đơn của người khác bằng cách đổi URL.
+
+BƯỚC 5 — QR DEMO, HỦY ĐƠN VÀ BÁO ĐÃ THANH TOÁN
+Mục tiêu: khách hoàn thành thao tác trong hạn giữ.
+API đề xuất:
+- GET /api/orders/:id (đã xây ở bước 4)
+- POST /api/orders/:id/payment
+- POST /api/orders/:id/void
+BE:
+- Kiểm tra phiên và chủ đơn.
+- payment gọi SendPayment(userId, orderId).
+- void gọi VoidOrder(userId, orderId).
+- Cung cấp QR demo từ cấu hình/ảnh đã thống nhất, không có ngân hàng thật.
+- Thời gian và trạng thái do server quyết định.
+FE:
+- Tạo OrderPage.tsx, component/HoldTimer.tsx.
+- Hiển thị mã đơn, ghế, tổng tiền, email, QR và thời gian còn lại.
+- Nút “Tôi đã thanh toán” chỉ dùng khi còn HELD và chưa hết hạn.
+- Sau khi báo thành công, hiển thị REVIEW/chờ admin; không hiển thị PAID.
+- Khi đồng hồ về 0, tải lại trạng thái từ BE.
+  Không tự nhả ghế hoặc ghi EXPIRED chỉ từ đồng hồ FE.
+- Có nút hủy chỉ khi trạng thái cho phép.
+Xong khi:
+[ ] Báo đúng hạn chuyển đơn/ghế REVIEW và Payments WAIT.
+[ ] Báo quá hạn bị chặn.
+[ ] Nhấn lại không tạo thêm Payments.
+[ ] Hủy đơn HELD trả ghế và kết thúc đơn.
+[ ] REVIEW không tự hủy sau mốc 15 phút.
+
+BƯỚC 6 — ADMIN DUYỆT THANH TOÁN
+Mục tiêu: admin chấp nhận/từ chối và lưu dấu kiểm tra.
+API đề xuất:
+- GET /api/admin/payments?state=WAIT
+- POST /api/admin/orders/:id/payment-check
+  Input: approve (boolean), note.
+BE:
+- Bắt buộc auth + admin; lấy adminId từ phiên.
+- Danh sách gồm đơn, thông tin mua, tiền, SentAt và mục tiêu SentAt + 24 giờ.
+- Duyệt gọi CheckPayment(adminId, orderId, approve, note).
+- Không dùng UPDATE riêng lẻ thay procedure cho luồng duyệt.
+FE:
+- Tạo pages/admin/ReviewPage.tsx và api/admin.ts.
+- Hiển thị danh sách chờ, chi tiết ghế và thông tin người mua.
+- Có thao tác chấp nhận hoặc từ chối, ghi chú và tải lại danh sách.
+Xong khi:
+[ ] Chấp nhận: Orders PAID, Payments OK, ShowSeats SOLD, MailState WAIT.
+[ ] Từ chối: Orders REJECTED, Payments NO, ghế AVAILABLE.
+[ ] CheckBy/CheckAt lưu đúng admin/thời gian.
+[ ] Mốc 24 giờ chỉ nhắc việc; không tự nhả ghế REVIEW.
+[ ] User thường và request không đăng nhập bị chặn.
+
+BƯỚC 7 — DỌN ĐƠN HẾT HẠN
+Mục tiêu: ghế HELD hết hạn được trả lại dù không ai mở trang.
+BE:
+- Tạo jobs/hold.job.ts, gọi ExpireOrders định kỳ, ví dụ mỗi phút.
+- Chốt một nơi chạy job và xử lý lỗi; không tạo vòng chạy chồng nhau.
+- Không gọi ClearHolds trực tiếp từ API công khai.
+- Khi đọc đơn/ghế, trả trạng thái phù hợp với thời gian server,
+  không phụ thuộc duy nhất vào đồng hồ trên FE.
+FE:
+- Làm mới đơn/ghế khi tải trang, sau thao tác hoặc khi hạn kết thúc.
+- Thông báo hết hạn và cho khách đặt lại.
+Xong khi:
+[ ] Không mở FE, đơn HELD quá hạn vẫn được dọn.
+[ ] Ghế được khách khác đặt lại, lịch sử OrderSeats cũ còn nguyên.
+[ ] REVIEW và PAID không bị job này thay đổi.
+[ ] Job lỗi không làm BE ngừng phục vụ các API khác.
+
+BƯỚC 8 — GỬI EMAIL XÁC NHẬN/BIÊN NHẬN
+Mục tiêu: gửi sau khi PAID và theo dõi lỗi.
+BE:
+- Tạo services/mail.service.ts và jobs/mail.job.ts.
+- Cấu hình tài khoản/dịch vụ gửi email trong môi trường BE.
+- Lấy đơn PAID có MailState WAIT/FAIL.
+- Ghép chương trình, suất, địa điểm, ghế, giá và thông tin snapshot người mua.
+- Gửi thành công gọi SetMail(orderId,1,...); lỗi gọi SetMail(orderId,0,...).
+- Thiết kế cách nhận việc/chống gửi trùng và retry có giới hạn.
+  SetMail đơn lẻ chưa bảo đảm chỉ một email khi nhiều worker cùng chạy.
+- Không gửi mail bên trong transaction duyệt thanh toán.
+FE:
+- Hiển thị trạng thái đơn đã thanh toán và trạng thái mail phù hợp.
+- Admin có thể theo dõi lỗi/gửi lại nếu bổ sung API có kiểm soát.
+Xong khi:
+[ ] Không có email biên nhận đã thanh toán cho HELD/REVIEW/REJECTED.
+[ ] Gửi lỗi không làm đổi PAID hoặc trả ghế SOLD.
+[ ] MailState/MailAt/MailNote phản ánh đúng kết quả.
+[ ] Có cách tránh gửi trùng khi chạy lại job.
+
+BƯỚC 9 — LỊCH SỬ ĐƠN CỦA KHÁCH
+Mục tiêu: khách xem lại đơn và theo dõi trạng thái.
+API đề xuất:
+- GET /api/orders (chỉ đơn của user hiện tại; có phân trang)
+- GET /api/orders/:id (dùng lại)
+BE:
+- Không nhận userId từ query để tùy ý xem hộ.
+- Trả trạng thái, suất, ghế, tổng tiền và mốc thời gian cần thiết.
+FE:
+- Tạo MyOrdersPage.tsx.
+- Mở chi tiết OrderPage.tsx, hiển thị thao tác theo state.
+Xong khi:
+[ ] Đơn quá khứ/đang xử lý vẫn xem được sau tải lại.
+[ ] Không lộ thông tin người mua của tài khoản khác.
+[ ] Các nút hủy/báo thanh toán tuân thủ trạng thái từ BE.
+
+BƯỚC 10 — QUẢN TRỊ CHƯƠNG TRÌNH, SUẤT VÀ GHẾ
+Mục tiêu: admin tạo dữ liệu thật thay cho sửa SQL bằng tay.
+API đề xuất:
+- /api/admin/shows
+- /api/admin/places
+- /api/admin/seat-maps
+- /api/admin/areas
+- /api/admin/seats
+- /api/admin/show-times
+- /api/admin/seat-prices
+Các đường dẫn này cần định nghĩa cụ thể GET/POST/PATCH trước khi viết.
+Thêm thao tác chuẩn bị ShowSeats của suất và thao tác khóa/mở ghế.
+BE:
+- Bắt buộc ADMIN cho mọi thao tác ghi.
+- Kiểm tra vùng/ghế đúng sơ đồ, giá đúng suất, tọa độ không vượt khung.
+- Chọn cách ngăn lịch diễn chồng nhau nếu áp dụng quy tắc này.
+- Tạo đủ giá và ShowSeats trước khi mở suất nhận đặt.
+- Dùng transaction cho thao tác quản trị gồm nhiều bước khi cần;
+  không bọc transaction quanh các procedure đã tự quản lý transaction.
+- Khóa/mở ghế gọi SetSeatBlock.
+- Hạn chế xóa/sửa dữ liệu đang có đơn; ưu tiên tắt hoặc đóng.
+- Chốt quy tắc sửa thông tin chương trình/suất đã bán:
+  schema chưa lưu snapshot tên/địa điểm/thời gian trong Orders.
+FE:
+- Tạo màn hình quản trị theo từng nhóm, tái dùng component/form.
+- Có xem trước sơ đồ và kiểm tra đầu vào để báo lỗi dễ hiểu.
+Xong khi:
+[ ] Admin tạo được trọn bộ dữ liệu cho một suất.
+[ ] Khách đặt được suất vừa tạo.
+[ ] Sửa dữ liệu không làm sai ghế, giá chốt hoặc lịch sử đơn.
+[ ] Chỉ ghế trống/đang khóa mới được khóa/mở.
+
+BƯỚC 11 — KIỂM THỬ VÀ HOÀN THIỆN
+Mục tiêu: toàn bộ hành trình chạy thật qua FE–BE–MySQL.
+- Kiểm tra lộ trình: đăng nhập -> chọn suất -> chọn ghế -> tạo đơn
+  -> QR -> báo thanh toán -> admin duyệt -> email -> lịch sử đơn.
+- Thử hủy, hết hạn, từ chối, mail lỗi, mất kết nối và thao tác lặp.
+- Thử hai user tranh một ghế và user đã có đơn REVIEW đặt thêm.
+- Thử vượt quyền bằng API trực tiếp, không chỉ bằng nút trên FE.
+- Kiểm tra giờ UTC/giờ Việt Nam, BIGINT và DECIMAL.
+- Kiểm tra giao diện điện thoại, bàn phím, thông báo lỗi dễ hiểu.
+- Cập nhật brief và trạng thái workflow theo chức năng thật đã chạy.
+- Chạy typecheck/build; thêm kiểm thử tự động cho nghiệp vụ quan trọng.
+
+5. CHUẨN HÓA API TRƯỚC KHI CODE
+================================
+Với từng API mới, ghi rõ:
+1) Method + URL.
+2) Ai được gọi: công khai/user/admin/job nội bộ.
+3) Input: tên trường, kiểu, bắt buộc hay không.
+4) Output khi thành công.
+5) Các lỗi có thể xảy ra và cách FE xử lý.
+6) Bảng/procedure dùng phía sau.
+7) Ảnh hưởng trạng thái đơn, ghế, payment, email.
+
+HTTP đề xuất cho API mới:
+- 200: đọc/cập nhật thành công.
+- 201: tạo mới thành công.
+- 400: dữ liệu đầu vào không hợp lệ.
+- 401: chưa đăng nhập.
+- 403: không đủ quyền.
+- 404: không tồn tại hoặc không được phép thấy tài nguyên.
+- 409: ghế vừa bị lấy, đã có đơn hoạt động hoặc trạng thái không cho phép.
+- 503: database/dịch vụ tạm thời không sẵn sàng.
+Dùng mã lỗi nghiệp vụ ổn định để FE không phải phân tích câu chữ.
+Hai API hiện có giữ response đang dùng cho đến khi có thay đổi được thống nhất.
+
+6. CÁCH LÀM MỘT CHỨC NĂNG TRONG MỖI BUỔI CODE
+==============================================
+Bắt đầu:
+[ ] Chọn đúng một chức năng, ví dụ “nối trang chủ với API”.
+[ ] Đọc brief và SQL liên quan.
+[ ] Ghi hợp đồng API và tiêu chí xong.
+[ ] Kiểm tra dữ liệu thử có đủ, không bật tài khoản demo dùng hash giả.
+
+Thực hiện:
+[ ] Viết/sửa BE và kiểm tra API độc lập.
+[ ] Viết kiểu dữ liệu và hàm gọi API ở FE.
+[ ] Gắn vào trang .tsx và xử lý đang tải/rỗng/lỗi.
+[ ] Thử từ trình duyệt, kiểm tra database sau thao tác.
+
+Kết thúc:
+[ ] BE: npm run typecheck.
+[ ] FE: npm run build.
+[ ] Thử ít nhất luồng thành công và lỗi quan trọng của chức năng.
+[ ] Kiểm tra không có secret trong code/log.
+[ ] Ghi phần đã xong, phần còn thiếu và bước tiếp theo.
+[ ] Nếu dùng Git, tạo commit theo chức năng sau khi kiểm tra diff.
+
+7. CHẠY MÔI TRƯỜNG PHÁT TRIỂN
+===============================
+MySQL Server cần đang chạy; không bắt buộc mở cửa sổ Workbench.
+
+Terminal BE, tại DoAn4/BE:
+  npm run db:check
+  npm run dev
+
+Terminal FE, tại DoAn4/FE:
+  npm run web
+
+Kiểm tra API:
+  http://127.0.0.1:3001/api/health/db
+  http://127.0.0.1:3001/api/shows
+
+Chỉ chạy một tiến trình BE trên cùng cổng 3001.
+Thay đổi .env thì khởi động lại BE.
+Không chạy lại toàn bộ SQL tạo database trên schema đang có dữ liệu.
+Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
+
+8. THỨ TỰ NGẮN GỌN ĐỂ THEO DÕI
+===============================
+[ ] 01. Trang chủ lấy dữ liệu thật
+[ ] 02. Đăng ký/đăng nhập/quyền
+[ ] 03. Chi tiết suất và ghế SVG
+[ ] 04. Tạo đơn/giữ ghế
+[ ] 05. QR/báo thanh toán/hủy đơn
+[ ] 06. Admin duyệt thanh toán
+[ ] 07. Job dọn đơn hết hạn
+[ ] 08. Gửi email và xử lý gửi lỗi
+[ ] 09. Lịch sử đơn
+[ ] 10. Quản trị chương trình/suất/sơ đồ/giá
+[ ] 11. Kiểm thử toàn bộ
+
+BƯỚC NÊN LÀM NGAY: Bước 1 — nối HomePage.tsx với GET /api/shows.
