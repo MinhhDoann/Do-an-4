@@ -20,3 +20,25 @@ export interface FaqItem {
   question: string;
   answer: string;
 }
+
+// GET /api/shows trả mỗi dòng là một suất diễn, không phải chương trình.
+export interface ShowTimeResponse {
+  id: string;
+  showId: string;
+  name: string;
+  info: string | null;
+  image: string | null;
+  startAt: string;
+  endAt: string;
+  place: string;
+  address: string;
+  price: string | null;
+}
+
+export interface LiveShow extends Omit<Show, "id" | "price" | "type"> {
+  id: string;
+  showId: string;
+  price: string | null;
+  type: "Suất diễn";
+  address: string;
+}
