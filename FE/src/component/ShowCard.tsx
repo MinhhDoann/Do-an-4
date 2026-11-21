@@ -1,13 +1,13 @@
 import Icon from "./Icon";
-import type { Show } from "../types";
+import type { Show, LiveShow } from "../types";
 import { money, dateFormat, timeFormat } from "../utils/format";
 
-interface ShowCardProps {
-  show: Show;
-  onOpen: (show: Show) => void;
+interface ShowCardProps<T extends Show | LiveShow> {
+  show: T;
+  onOpen: (show: T) => void;
 }
 
-export default function ShowCard({ show, onOpen }: ShowCardProps) {
+export default function ShowCard<T extends Show | LiveShow>({ show, onOpen }: ShowCardProps<T>) {
   const date = new Date(show.date);
   return (
     <article className="show-card">
@@ -22,6 +22,13 @@ export default function ShowCard({ show, onOpen }: ShowCardProps) {
           loading="lazy"
           width="900"
           height="600"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            if (!event.currentTarget.src.endsWith("/images/live.jpg")) {
+              event.currentTarget.src = "/images/live.jpg";
+              event.currentTarget.alt = "Ảnh minh họa không gian âm nhạc";
+            }
+          }}
         />
         <div className="poster-shade" />
         <div className="poster-top">
@@ -34,15 +41,13 @@ export default function ShowCard({ show, onOpen }: ShowCardProps) {
           <span className="poster-note">{show.note}</span>
         </div>
         <div className="poster-bottom">
-          <span>ĐÀ LẠT · LIVE MUSIC</span>
+          <span>{show.place}</span>
           <span>{dateFormat.format(date).slice(0, 5)}</span>
         </div>
       </button>
       <div className="show-info">
         <div className="show-category">
           <span>{show.type}</span>
-          <span className="small-dot" />
-          <span>Đà Lạt</span>
         </div>
         <h3>
           <button onClick={() => onOpen(show)}>{show.name}</button>
@@ -63,8 +68,8 @@ export default function ShowCard({ show, onOpen }: ShowCardProps) {
         </p>
         <div className="show-action">
           <div className="price">
-            <span>Giá từ</span>
-            <strong>{money.format(show.price)}</strong>
+            <span>{show.price === null ? "Giá vé" : "Giá từ"}</span>
+            <strong>{show.price === null ? "Chưa công bố" : money.format(typeof show.price === "string" ? BigInt(show.price) : show.price)}</strong>
           </div>
           <button
             className="button button-outline button-small"
