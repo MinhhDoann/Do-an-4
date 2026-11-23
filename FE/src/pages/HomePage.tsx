@@ -1,40 +1,65 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import type { Show, ShowFilter } from "../types";
+import type { LiveShow } from "../types";
 import Icon from "../component/Icon";
 import ShowCard from "../component/ShowCard";
 import Modal from "../component/Modal";
 import { Pine } from "../component/Icon";
-import { faq, shows } from "../data/shows";
+import { faq } from "../data/shows";
+import { getShows, showMonth } from "../api/shows";
 import { clean, money, dateFormat, timeFormat } from "../utils/format";
-
-const types: ShowFilter[] = ["Tất cả", "Acoustic", "Live show", "Đêm nhạc"];
 
 export default function HomePage() {
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState("all");
-  const [type, setType] = useState<ShowFilter>("Tất cả");
+  const [shows, setShows] = useState<LiveShow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(3);
-  const [selected, setSelected] = useState<Show | null>(null);
+  const [selected, setSelected] = useState<LiveShow | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError("");
+    setShows([]);
+    getShows(controller.signal)
+      .then((data) => { if (active) setShows(data); })
+      .catch(() => {
+        if (active) setError("Không tải được lịch diễn. Vui lòng kiểm tra kết nối và thử lại.");
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [attempt]);
+
+  const months = useMemo(() => [...new Set(shows.map((show) => showMonth(show.date)))].sort(), [shows]);
 
   const filtered = useMemo(
     () =>
       shows.filter(
         (show) =>
-          (type === "Tất cả" || show.type === type) &&
-          (month === "all" || show.date.startsWith(month)) &&
-          clean(`${show.name} ${show.note} ${show.type}`).includes(
+          (month === "all" || showMonth(show.date) === month) &&
+          clean(`${show.name} ${show.place} ${show.text}`).includes(
             clean(query),
           ),
       ),
-    [query, month, type],
+    [shows, query, month],
   );
 
   function reset() {
     setQuery("");
     setMonth("all");
-    setType("Tất cả");
     setVisible(3);
   }
   function search(event: FormEvent<HTMLFormElement>) {
@@ -121,7 +146,7 @@ export default function HomePage() {
                 <input
                   id="show-search"
                   type="search"
-                  placeholder="Tìm tên chương trình, thể loại…"
+                  placeholder="Tìm tên chương trình, địa điểm…"
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
@@ -144,8 +169,9 @@ export default function HomePage() {
                     }}
                   >
                     <option value="all">Tất cả thời gian</option>
-                    <option value="2026-12">Tháng 12 / 2026</option>
-                    <option value="2027-01">Tháng 01 / 2027</option>
+                    {months.map((value) => (
+                      <option key={value} value={value}>Tháng {value.slice(5)} / {value.slice(0, 4)}</option>
+                    ))}
                   </select>
                   <Icon name="chevron" size={18} />
                 </div>
@@ -183,34 +209,19 @@ export default function HomePage() {
             </p>
           </div>
           <div className="filter-row">
-            <div
-              className="filter-tabs"
-              role="group"
-              aria-label="Lọc theo thể loại"
-            >
-              {types.map((item) => (
-                <button
-                  key={item}
-                  className={`filter-tab ${type === item ? "is-active" : ""}`}
-                  aria-pressed={type === item}
-                  onClick={() => {
-                    setType(item);
-                    setVisible(3);
-                  }}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
             <span className="result-count" aria-live="polite">
-              {filtered.length} chương trình
+              {loading ? "Đang tải lịch diễn…" : error ? "Lịch diễn chưa tải được" : `${filtered.length} suất diễn`}
             </span>
           </div>
-          <div className="sample-note">
-            <Icon name="music" size={15} />
-            <span>Lịch diễn và giá vé dưới đây là dữ liệu minh họa.</span>
-          </div>
-          {filtered.length ? (
+          {loading ? (
+            <div className="empty-state" role="status">Đang tải lịch diễn…</div>
+          ) : error ? (
+            <div className="empty-state" role="alert">
+              <h3>Chưa tải được lịch diễn</h3>
+              <p>{error}</p>
+              <button className="button button-outline" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button>
+            </div>
+          ) : filtered.length ? (
             <div className="show-grid">
               {filtered.slice(0, visible).map((show) => (
                 <ShowCard key={show.id} show={show} onOpen={setSelected} />
@@ -221,11 +232,11 @@ export default function HomePage() {
               <div className="empty-icon">
                 <Icon name="search" size={30} />
               </div>
-              <h3>Chưa tìm thấy cuộc hẹn phù hợp</h3>
-              <p>Thử một tên khác hoặc chọn lại thời gian, thể loại nhé.</p>
-              <button className="button button-outline" onClick={reset}>
+              <h3>{shows.length ? "Chưa tìm thấy cuộc hẹn phù hợp" : "Chưa có lịch diễn sắp tới"}</h3>
+              <p>{shows.length ? "Thử một tên khác hoặc chọn lại thời gian nhé." : "Lịch diễn mới sẽ được cập nhật tại đây."}</p>
+              {shows.length > 0 && <button className="button button-outline" onClick={reset}>
                 Xóa bộ lọc
-              </button>
+              </button>}
             </div>
           )}
           <div className="more-shows">
@@ -240,8 +251,8 @@ export default function HomePage() {
             ) : (
               filtered.length > 0 && (
                 <p>
-                  Đã hiển thị tất cả chương trình
-                  {(query || month !== "all" || type !== "Tất cả") && (
+                  Đã hiển thị tất cả suất diễn
+                  {(query || month !== "all") && (
                     <>
                       {" "}
                       ·{" "}
@@ -406,10 +417,16 @@ export default function HomePage() {
             className="modal-image"
             src={selected.image}
             alt={selected.imageAlt}
+            onError={(event) => {
+              if (!event.currentTarget.src.endsWith("/images/live.jpg")) {
+                event.currentTarget.src = "/images/live.jpg";
+                event.currentTarget.alt = "Ảnh minh họa không gian âm nhạc";
+              }
+            }}
           />
           <div className="modal-body">
             <span className="eyebrow">
-              {selected.type} · CHƯƠNG TRÌNH MINH HỌA
+              THÔNG TIN SUẤT DIỄN
             </span>
             <h3>{selected.name}</h3>
             <p className="modal-description">{selected.text}</p>
@@ -421,18 +438,18 @@ export default function HomePage() {
               </p>
               <p>
                 <Icon name="pin" />
-                {selected.place}
+                {selected.place}{selected.address && ` · ${selected.address}`}
               </p>
               <p>
                 <Icon name="ticket" />
-                Giá mẫu từ <strong>{money.format(selected.price)}</strong>
+                {selected.price === null ? "Giá vé chưa công bố" : <>Giá từ <strong>{money.format(BigInt(selected.price))}</strong></>}
               </p>
             </div>
             <div className="booking-note">
               <Icon name="sun" size={20} />
               <p>
-                Đây là thông tin minh họa. Chức năng đăng nhập, chọn ghế và
-                thanh toán sẽ được bổ sung ở bước tiếp theo.
+                Chức năng đăng nhập, chọn ghế và thanh toán sẽ được bổ sung
+                ở bước tiếp theo. Hệ thống ngừng nhận đơn mới trước giờ diễn 2 tiếng.
               </p>
             </div>
             <button
