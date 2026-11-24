@@ -34,9 +34,10 @@ Phân công:
 [ĐÃ CÓ] BE/src/check-db.ts: lệnh kiểm tra database.
 [ĐÃ CÓ] BE/src/server.ts: hai API GET /api/health/db và GET /api/shows.
 [ĐÃ THỬ 08/12] Kết nối lululola có 12 bảng; hai API trả HTTP 200.
-[ĐÃ CÓ] FE trang chủ TypeScript, function component, dữ liệu mẫu.
+[ĐÃ CÓ 09/12] FE trang chủ TypeScript, lấy lịch diễn từ API thật.
 [ĐÃ CÓ] Proxy /api từ Vite sang BE cổng 3001.
-[CHƯA CÓ] HomePage lấy danh sách từ API.
+[ĐÃ CÓ 09/12] HomePage gọi API; xử lý tải/rỗng/lỗi và thử lại.
+[ĐÃ CÓ 09/12] Interface suất diễn, api/client.ts và api/shows.ts.
 [CHƯA CÓ] API đăng nhập, đặt vé, thanh toán, quản trị và gửi email.
 
 LƯU Ý: Mọi API bên dưới ngoài hai API đã có đều là API đề xuất cần viết.
@@ -136,8 +137,20 @@ FE:
 - Không âm thầm thay dữ liệu lỗi bằng dữ liệu mẫu.
 Xong khi:
 [ ] Sửa dữ liệu trong MySQL rồi tải lại, trang chủ đổi theo.
-[ ] Thử danh sách rỗng, thiếu ảnh, chưa có giá và BE không chạy.
-[ ] Không còn import danh sách shows mẫu để làm nguồn chính.
+[x] API thật và proxy trả HTTP 200; danh sách hiện trả [] từ MySQL.
+[x] Kiểm tra lớp API với dữ liệu giả lập: rỗng, thiếu ảnh/mô tả,
+    giá NULL, BIGINT lớn, lỗi HTTP/mạng và mốc đổi tháng theo giờ Việt Nam.
+[x] Không còn import danh sách shows mẫu để làm nguồn chính.
+
+Triển khai 09/12:
+- Từng file code đã kiểm tra TypeScript/build và commit/push riêng.
+- Thẻ và modal hiển thị giá chưa công bố khi NULL; tiền chuỗi được
+  định dạng qua BigInt. Thiếu ảnh dùng ảnh minh họa có mô tả phù hợp.
+- Tháng lọc sinh từ dữ liệu API; bỏ bộ lọc thể loại chưa có trong SQL.
+- Không sửa schema hoặc thêm dữ liệu demo vào database hiện tại.
+- Chưa kiểm tra trực quan bằng trình duyệt do công cụ lỗi kết nối.
+  Cần kiểm tra lại giao diện và trường hợp sửa dữ liệu thật rồi tải lại
+  khi có suất diễn phù hợp; không đánh dấu hoàn tất hai kiểm tra này.
 
 BƯỚC 2 — ĐĂNG KÝ, ĐĂNG NHẬP VÀ QUYỀN
 Mục tiêu: BE xác định đúng người mua và admin.
