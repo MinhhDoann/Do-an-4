@@ -1,6 +1,6 @@
 ﻿BRIEF ĐỒ ÁN 4 — LULULOLA
 Website xem lịch diễn và đặt ghế nghe nhạc
-Ngày cập nhật: 08/12/2026
+Ngày cập nhật: 09/12/2026
 Nguồn đối chiếu: SQL/Lululola.sql, BE/src, FE/src.
 Tài liệu mô tả cả thiết kế nghiệp vụ và tình trạng triển khai hiện tại.
 Các mục ghi “cần làm” chưa phải chức năng đã chạy hoàn chỉnh.
@@ -533,9 +533,18 @@ Chỉ mục đáng chú ý:
   Endpoint hiện không lọc mốc ngừng đặt 2 giờ;
   một suất còn hiển thị không có nghĩa còn được tạo đơn.
 - FE có proxy /api -> http://127.0.0.1:3001.
-- FE trang chủ có tìm kiếm, lọc, xem chi tiết trên dữ liệu mẫu.
-- HomePage hiện vẫn import dữ liệu từ FE/src/data/shows.ts.
-  Chưa nối dữ liệu API vào danh sách chương trình trên trang chủ.
+- FE trang chủ gọi GET /api/shows qua FE/src/api/client.ts và api/shows.ts.
+- Interface ShowTimeResponse và LiveShow giữ ID/giá dạng chuỗi, giá có thể NULL.
+- Trang chủ tìm kiếm tên/địa điểm/mô tả, lọc tháng theo giờ Việt Nam;
+  tháng được sinh từ dữ liệu thật, chưa có bộ lọc thể loại.
+- Có trạng thái đang tải, rỗng, lỗi/thử lại, hủy request khi rời trang
+  và giới hạn chờ 15 giây. Không thay dữ liệu lỗi bằng danh sách mẫu.
+- Thẻ và modal xử lý ảnh thiếu/lỗi, mô tả thiếu, giá chưa công bố.
+- Kiểm tra 09/12: DB đủ 12 bảng; API trực tiếp và proxy trả HTTP 200,
+  hiện chưa có suất phù hợp nên trả []. Các nhánh dữ liệu/lỗi và đổi
+  tháng đã kiểm tra ở lớp API bằng dữ liệu giả lập. FE build thành công.
+- Chưa xác nhận trực quan bằng trình duyệt do công cụ lỗi kết nối;
+  cần thử lại khi có suất diễn thật và kiểm tra sửa DB rồi tải trang.
 
 12.2. Đã có xử lý ở SQL nhưng chưa có luồng FE–BE hoàn chỉnh
 - Tạo đơn và giữ ghế.
@@ -555,7 +564,7 @@ Chỉ mục đáng chú ý:
 - API/màn hình admin duyệt thanh toán, quản lý dữ liệu.
 - Job định kỳ gọi ExpireOrders.
 - Dịch vụ gửi email và job gọi SetMail sau kết quả gửi.
-- Nối trang chủ với dữ liệu thật và ánh xạ id/giá/thời gian.
+- Kiểm tra giao diện với suất diễn thật và thay đổi dữ liệu trong DB.
 - Quy tắc phân loại chương trình vì SQL hiện chưa có cột thể loại.
 - Xử lý tải dữ liệu, danh sách rỗng, lỗi kết nối và tranh chấp ghế.
 - Kiểm thử xuyên suốt FE–BE–MySQL.
@@ -642,7 +651,8 @@ Lưu ý:
 
 16. THỨ TỰ PHÁT TRIỂN TIẾP THEO ĐỀ XUẤT
 ==========================================
-1) Nối danh sách chương trình trên trang chủ với API thật.
+1) Đã nối danh sách trang chủ với API thật; kiểm tra trực quan và dữ liệu
+   thay đổi thực tế còn chờ có suất diễn phù hợp.
 2) Làm đăng ký/đăng nhập và kiểm tra quyền.
 3) Làm chi tiết suất, sơ đồ ghế và tạo đơn qua NewOrder.
 4) Làm trang đơn/QR và SendPayment.
