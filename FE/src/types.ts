@@ -21,6 +21,21 @@ export interface FaqItem {
   answer: string;
 }
 
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: "USER" | "ADMIN";
+}
+
+export interface SignUpInput {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+}
+
 // GET /api/shows trả mỗi dòng là một suất diễn, không phải chương trình.
 export interface ShowTimeResponse {
   id: string;
