@@ -1,27 +1,40 @@
 import { useState } from "react";
+import { Link, useLocation } from "react-router";
+import { useAuth } from "../auth/AuthContext";
 import Icon from "./Icon";
 import Logo from "./Logo";
-import Modal from "./Modal";
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const auth = useAuth();
+  const { pathname } = useLocation();
   const navLinks = (
     <>
-      <a href="#home" className="nav-home" onClick={() => setMenuOpen(false)}>
+      <Link to="/#home" className={pathname === "/" ? "nav-home" : undefined} onClick={() => setMenuOpen(false)}>
         Trang chủ
-      </a>
-      <a href="#shows" onClick={() => setMenuOpen(false)}>
+      </Link>
+      <Link to="/#shows" onClick={() => setMenuOpen(false)}>
         Lịch diễn
-      </a>
-      <a href="#space" onClick={() => setMenuOpen(false)}>
+      </Link>
+      <Link to="/#space" onClick={() => setMenuOpen(false)}>
         Không gian
-      </a>
-      <a href="#faq" onClick={() => setMenuOpen(false)}>
+      </Link>
+      <Link to="/#faq" onClick={() => setMenuOpen(false)}>
         Hỏi đáp
-      </a>
+      </Link>
     </>
   );
+
+  async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError("");
+    try { await auth.logout(); }
+    catch { setLogoutError("Chưa đăng xuất được. Vui lòng kiểm tra kết nối và thử lại."); }
+    finally { setLoggingOut(false); }
+  }
 
   return (
     <>
@@ -30,7 +43,7 @@ export default function Header() {
           <span>
             <Icon name="music" size={14} /> Một chút nhạc, một chút Đà Lạt.
           </span>
-          <span className="demo-label">Bản giao diện mẫu</span>
+          <span className="demo-label">Đồ án Lululola</span>
         </div>
       </div>
       <header className="header">
@@ -40,13 +53,21 @@ export default function Header() {
             {navLinks}
           </nav>
           <div className="header-actions">
-            <button
-              className="button login-button"
-              onClick={() => setLoginOpen(true)}
-            >
-              <Icon name="user" size={18} />
-              <span>Đăng nhập</span>
-            </button>
+            {auth.user ? (
+              <>
+                <span className="account-summary" title={auth.user.name}>
+                  <span className="account-name">{auth.user.name}</span>
+                  {auth.user.role === "ADMIN" && <span className="account-role">Quản trị viên</span>}
+                </span>
+                <button className="button login-button" onClick={() => { void logout(); }} disabled={loggingOut || auth.loading}>
+                  {loggingOut ? "Đang thoát…" : "Đăng xuất"}
+                </button>
+              </>
+            ) : auth.loading ? <span className="auth-checking" role="status">Đang kiểm tra phiên…</span> : (
+              <Link className="button login-button" to="/login" onClick={() => setMenuOpen(false)}>
+                <Icon name="user" size={18} /><span>Đăng nhập</span>
+              </Link>
+            )}
             <button
               className="icon-button menu-button"
               aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
@@ -68,28 +89,11 @@ export default function Header() {
           </nav>
         )}
       </header>
-      {loginOpen && (
-        <Modal
-          title="Thông tin đăng nhập"
-          onClose={() => setLoginOpen(false)}
-          className="info-modal"
-        >
-          <div className="info-modal-icon">
-            <Icon name="user" size={30} />
-          </div>
-          <span className="eyebrow">MỘT CHIẾC HẸN SẮP TỚI</span>
-          <h3>Hẹn bạn ở bước tiếp theo.</h3>
-          <p>
-            Trang chủ đã sẵn sàng để khám phá. Phần đăng nhập và đặt ghế đang
-            chờ được xây dựng trong giai đoạn tiếp theo.
-          </p>
-          <button
-            className="button button-primary"
-            onClick={() => setLoginOpen(false)}
-          >
-            Khám phá trang chủ
-          </button>
-        </Modal>
+      {(auth.error || logoutError) && (
+        <div className="auth-notice" role="alert">
+          <span>{logoutError || auth.error}</span>
+          {auth.error && <button type="button" disabled={auth.loading} onClick={() => { void auth.refresh(); }}>Thử lại</button>}
+        </div>
       )}
     </>
   );
