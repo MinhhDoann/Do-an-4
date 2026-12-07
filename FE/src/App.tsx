@@ -1,17 +1,47 @@
 import Header from "./component/Header";
 import Footer from "./component/Footer";
 import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import SignUpPage from "./pages/SignUpPage";
+import { AuthProvider } from "./auth/AuthContext";
+import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router";
+import { useEffect } from "react";
 import "./App.css";
+import "./auth.css";
 
-export default function App() {
+function PageNavigation() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    const title = pathname === "/login" ? "Đăng nhập" : pathname === "/sign-up" ? "Đăng ký" : "Âm nhạc tại Đà Lạt";
+    document.title = `${title} · Lululola`;
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    else {
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+    }
+  }, [pathname, hash]);
+  return null;
+}
+
+function AppContent() {
   return (
     <>
+      <PageNavigation />
       <a className="skip-link" href="#main">
         Đến nội dung chính
       </a>
       <Header />
-      <HomePage />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/sign-up" element={<SignUpPage />} />
+        <Route path="*" element={<main id="main" className="container section"><h1>Không tìm thấy trang.</h1><Link to="/">Về trang chủ</Link></main>} />
+      </Routes>
       <Footer />
     </>
   );
+}
+
+export default function App() {
+  return <BrowserRouter><AuthProvider><AppContent /></AuthProvider></BrowserRouter>;
 }
