@@ -1,5 +1,6 @@
 import Icon from "./Icon";
 import Logo from "./Logo";
+import { Link } from "react-router";
 
 export default function Footer() {
   return (
@@ -15,9 +16,9 @@ export default function Footer() {
         </div>
         <div className="footer-nav">
           <h3>Khám phá</h3>
-          <a href="#shows">Lịch diễn</a>
-          <a href="#space">Không gian âm nhạc</a>
-          <a href="#faq">Câu hỏi thường gặp</a>
+          <Link to="/#shows">Lịch diễn</Link>
+          <Link to="/#space">Không gian âm nhạc</Link>
+          <Link to="/#faq">Câu hỏi thường gặp</Link>
         </div>
         <div className="footer-detail">
           <h3>Hẹn gặp tại Đà Lạt</h3>
