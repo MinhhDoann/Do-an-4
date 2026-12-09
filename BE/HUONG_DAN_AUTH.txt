@@ -1,0 +1,88 @@
+BƯỚC 2 — TÀI KHOẢN VÀ QUYỀN LULULOLA — 11/12/2026
+===================================================
+
+1. Chạy ứng dụng
+- BE: npm install, cấu hình .env theo .env.example, npm run db:check,
+  rồi npm run dev (127.0.0.1:3001).
+- FE: npm install, npm run web (http://127.0.0.1:5173).
+- Vào /sign-up để tạo USER, sau đó /login. Đăng ký không tự đăng nhập.
+- Không chạy lại SQL tạo database, SeedDemo hoặc bật hash demo.
+- Chưa tạo tài khoản ADMIN lâu dài; middleware đã kiểm thử bằng user tạm.
+
+2. Hợp đồng API đã triển khai
+Mọi phản hồi auth có Cache-Control: no-store.
+Lỗi: {code: string, message: string}. Không trả lỗi SQL, mật khẩu hoặc hash.
+User: {id: string, name: string, email: string, phone: string|null,
+       role: 'USER'|'ADMIN'}; giữ BIGINT dưới dạng chuỗi.
+
+POST /api/auth/sign-up — công khai
+Input JSON: {name, email, password, phone?}.
+- name: trim, 1..100 ký tự, không có ký tự điều khiển.
+- email: trim/lowercase, đúng dạng email, tối đa 254 ký tự.
+- phone: không bắt buộc; null/chuỗi rỗng được lưu NULL; nếu có, 6..20
+  ký tự, bắt đầu bằng số hoặc + rồi số, phần sau gồm số/dấu cách/()-.
+- password: không trim/normalize, ít nhất 12 ký tự Unicode,
+  tối đa 72 byte UTF-8; không chứa ký tự NUL.
+- Role/Enabled do server đặt USER/1, bỏ qua trường quyền từ client.
+Thành công: 201 {user}. Không tạo cookie đăng nhập.
+Lỗi: 400 INVALID_NAME/INVALID_EMAIL/INVALID_PHONE/INVALID_PASSWORD,
+409 EMAIL_EXISTS. Ghi duy nhất Users, bcrypt cost 12; không đổi đơn/ghế.
+
+POST /api/auth/login — công khai
+Input JSON: {email, password}. Email chuẩn hóa như trên; mật khẩu giữ nguyên.
+Thành công: 200 {user} + Set-Cookie lululola_session.
+Lỗi: 400 nếu input sai; 401 INVALID_CREDENTIALS nếu sai thông tin,
+không có user, user bị tắt hoặc hash demo/không hỗ trợ.
+Chỉ xác minh bcrypt thật; chưa hỗ trợ chuyển đổi hash Argon2id có sẵn.
+Không tiết lộ tài khoản có tồn tại qua thông báo đăng nhập.
+Tạo phiên mới và thu hồi phiên của cookie hiện tại sau đăng nhập thành công.
+
+GET /api/auth/me — yêu cầu đăng nhập
+Thành công: 200 {user}; 401 AUTH_REQUIRED khi thiếu/hết hạn/phiên bị thu hồi
+hoặc tài khoản bị tắt/xóa. Đọc lại Enabled/Role từ Users mỗi yêu cầu.
+DB lỗi trả 503, không giả lập thành user ẩn danh.
+
+POST /api/auth/logout — có hoặc không có phiên
+Input JSON: {}. Thành công: 200 {message: 'Đã đăng xuất.'}.
+Xóa cookie và token trong store; gửi lại cookie cũ vẫn bị 401.
+Đăng xuất chỉ thu hồi phiên hiện tại, không phải tất cả thiết bị.
+
+Lỗi chung: 400 INVALID_BODY (JSON hỏng), 413 INVALID_BODY (quá 16 KiB),
+415 JSON_REQUIRED, 403 UNTRUSTED_REQUEST, 429 TOO_MANY_ATTEMPTS,
+503 SERVICE_UNAVAILABLE/SESSION_LIMIT.
+
+3. Cookie, CSRF và giới hạn của môi trường phát triển
+- Phiên hạn tuyệt đối 8 giờ, token ngẫu nhiên 32 byte; server lưu SHA-256.
+- Cookie HttpOnly, SameSite=Lax, Path=/api; không lưu token vào localStorage.
+- Secure tự bật khi NODE_ENV=production hoặc SESSION_COOKIE_SECURE=true.
+  Muốn dùng Secure phải truy cập qua HTTPS.
+- POST auth cần Content-Type: application/json và X-CSRF-Protection: 1.
+  Nếu có Origin, phải khớp AUTH_TRUSTED_ORIGINS (danh sách ngăn bằng dấu phẩy,
+  không có path hoặc dấu / cuối). Không bật CORS cho các origin khác.
+  CLI không có Origin vẫn phải gửi JSON và header CSRF.
+- Mặc định cho localhost/127.0.0.1 cổng 5173 và 3001. Nếu Vite chuyển cổng
+  phải sửa cấu hình BE rồi restart, hoặc dùng npm run web -- --strictPort.
+- Giới hạn chung login/sign-up 20 request/IP/15 phút, có Retry-After khi 429.
+  Chạy qua Vite ở máy này có thể cùng IP loopback và dùng chung giới hạn.
+- Store phiên và giới hạn đều trong bộ nhớ, tối đa 10.000 mục mỗi store.
+  Restart BE đăng xuất mọi người/reset giới hạn; chỉ dùng một tiến trình BE.
+  Trước khi triển khai nhiều máy cần chọn shared session/rate-limit store.
+- requireAuth và requireAdmin nằm trong middleware/ để gắn vào API sau.
+  Chưa có API nghiệp vụ admin; endpoint thử quyền chỉ nằm trong test.
+- Bốn API auth chỉ đọc/ghi Users và bộ nhớ BE; không tác động nghiệp vụ vé.
+
+4. Kiểm thử
+- Trong BE: npm test, npm run typecheck.
+- Trong FE: npm test, npm run build.
+- BE test dùng HTTP thật đến port ngẫu nhiên và MySQL trong .env;
+  chỉ tạo email auth-test-<UUID>@example.invalid, sửa role/enabled của
+  những user này và dọn đúng email sau khi chạy. Không sửa user hiện có.
+- Kết quả 11/12: BE 12/12, FE 8/8; typecheck/build đạt, DB 12 bảng.
+- Proxy Vite: /login, /sign-up, /api/health/db, /api/shows trả 200;
+  /api/auth/me ẩn danh trả 401.
+- Đã thử đăng ký 201 -> login/cookie -> me 200 -> logout 200 ->
+  cookie cũ 401 qua Vite và MySQL thật, dọn tài khoản thử sau khi xong.
+- Còn kiểm tra browser thủ công: đăng ký -> thông báo thành công ->
+  đăng nhập -> Header đổi -> F5 giữ phiên -> đăng xuất -> F5 về ẩn danh;
+  thử email trùng/sai mật khẩu, liên kết trang chủ và menu mobile.
+  Chưa xác nhận trực quan vì browser host lỗi và Edge access timeout.
