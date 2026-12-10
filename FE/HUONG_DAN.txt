@@ -1,7 +1,7 @@
-LULULOLA — FRONTEND TRANG CHỦ
+LULULOLA — FRONTEND TRANG CHỦ VÀ TÀI KHOẢN — 11/12/2026
 
-Công nghệ: React + Vite, JavaScript, CSS thuần.
-Đã chạy thử bằng Node.js 24.13.0. Có thể dùng Node.js 22.12 trở lên.
+Công nghệ: React + Vite, TypeScript, React Router, CSS thuần.
+Đã chạy thử bằng Node.js 24.13.0; dùng Node.js 24 để chạy cả BE.
 
 CÁCH CHẠY
 Mở Terminal trong thư mục FE, sau đó chạy:
@@ -12,6 +12,8 @@ Mở Terminal trong thư mục FE, sau đó chạy:
 Mở địa chỉ Local do Vite hiển thị, thường là http://127.0.0.1:5173/.
 Trong phiên làm việc này đã cài sẵn các gói cần thiết; chỉ cần npm run dev.
 Nhấn Ctrl+C ở Terminal để dừng.
+Chạy BE bằng npm run dev trong thư mục BE để có API và MySQL thật.
+Đổi cổng Vite cần thêm origin vào AUTH_TRUSTED_ORIGINS của BE và restart BE.
 
 Đóng gói bản chạy:
 
@@ -20,14 +22,22 @@ Nhấn Ctrl+C ở Terminal để dừng.
 
 Bản dựng nằm trong dist. Không mở index.html bằng cách nhấp đúp; hãy dùng
 máy chủ Vite hoặc đưa bản dist lên máy chủ web.
+Khi triển khai cần phục vụ /api cùng nguồn qua reverse proxy và fallback
+SPA cho /login, /sign-up. Vite proxy hiện chỉ cấu hình cho dev;
+npm run preview chưa cấu hình API, không dùng để kiểm tra tích hợp auth.
 
 CÁC TỆP CHÍNH
-src/App.jsx                 Trang chủ và các thao tác trên giao diện.
-src/styles.css              Màu sắc, chữ, bố cục máy tính/điện thoại.
-src/data/shows.js           6 chương trình và nội dung hỏi đáp minh họa.
-src/components/Icon.jsx     Biểu tượng SVG và logo chữ minh họa.
-src/components/Modal.jsx    Cửa sổ chi tiết, đóng bằng nút, phím Esc hoặc nền.
-src/main.jsx                Điểm khởi đầu React.
+src/App.tsx                Routing và bố cục chung.
+src/App.css, src/auth.css   Giao diện trang chủ và form tài khoản.
+src/pages/HomePage.tsx      Lịch diễn từ API thật.
+src/pages/LoginPage.tsx     Đăng nhập bằng email/mật khẩu.
+src/pages/SignUpPage.tsx    Đăng ký USER, rồi chuyển sang đăng nhập.
+src/auth/AuthContext.tsx    Tài khoản, khôi phục phiên và đăng xuất.
+src/api/                   Client, danh sách suất và API tài khoản.
+src/types.ts               Kiểu dữ liệu; ID/giá giữ dạng chuỗi.
+src/data/shows.ts          Nội dung hỏi đáp; không còn danh sách suất mẫu.
+src/component/             Header, Footer, thẻ suất, icon và modal.
+src/index.tsx              Điểm khởi đầu React.
 public/images              Ảnh đã tải về để chạy tại máy.
 public/fonts               Phông chữ đã tải về để chạy tại máy.
 public/favicon.svg         Biểu tượng tab.
@@ -36,29 +46,30 @@ public/favicon.svg         Biểu tượng tab.
 - Thanh điều hướng cố định và menu điện thoại.
 - Banner giới thiệu, các nút đi đến lịch diễn.
 - Tìm kiếm tức thời, hỗ trợ từ khóa tiếng Việt không dấu.
-- Kết hợp tìm kiếm với lọc tháng và thể loại.
+- Kết hợp tìm kiếm với lọc tháng theo dữ liệu và giờ Việt Nam.
 - Trạng thái không có kết quả và nút xóa bộ lọc.
 - Danh sách đêm nhạc, nút xem thêm và cửa sổ chi tiết chương trình.
 - Phần giới thiệu không gian, câu hỏi thường gặp đóng/mở và footer.
+- Form đăng ký/đăng nhập, báo lỗi tiếng Việt và khóa nút khi đang gửi.
+- /auth/me khôi phục phiên lúc tải lại/focus cửa sổ; Header hiển thị
+  tài khoản/đăng xuất. Token ở cookie HttpOnly, không ở localStorage.
 - Hỗ trợ bàn phím, nhãn cho điều khiển, phím Esc đóng cửa sổ,
   giữ tiêu điểm trong cửa sổ, tôn trọng tùy chọn giảm chuyển động.
 - Ảnh và phông chữ dùng từ thư mục local; không cần tải từ dịch vụ ngoài
   khi khách mở bản dựng trang chủ.
 
 PHẠM VI
-Đây là thiết kế trang chủ minh họa cho đồ án, không phải website chính
-thức hay lịch bán vé thật của Lululola. Tên chương trình, ngày diễn và giá
-vé là dữ liệu mẫu. Logo chữ và biểu tượng cây thông là thiết kế minh họa.
-Thông báo dữ liệu minh họa có trên giao diện và cửa sổ chi tiết.
+Đây là đồ án, không phải website chính thức của Lululola.
+Lịch diễn lấy từ GET /api/shows và MySQL, không chèn dữ liệu mẫu khi lỗi.
+Ảnh dự phòng, logo chữ và biểu tượng cây thông vẫn là minh họa.
+Tài khoản đã có API thật; đặt ghế, QR, thanh toán và quản trị còn chờ.
+Phiên hết hạn sau 8 giờ hoặc khi restart BE; đăng xuất thu hồi phiên ở BE.
+Ngày API là UTC, hiển thị và lọc theo Asia/Ho_Chi_Minh.
 
-Chưa có API, kết nối MySQL, tài khoản, đặt ghế hoặc thanh toán thật.
-Nút Đăng nhập hiện mở thông báo về phần sẽ làm sau; không nhận thông tin
-đăng nhập hoặc giả vờ xác thực. Khi có Backend, có thể thay dữ liệu trong
-src/data/shows.js bằng API lấy Shows, ShowTimes, SeatPrices và Places.
-
-Ngày dữ liệu mẫu dùng múi giờ Việt Nam (+07:00); hiển thị bằng
-Intl.DateTimeFormat với Asia/Ho_Chi_Minh. Khi nối Backend, API nên trả
-thời điểm UTC từ MySQL để frontend đổi sang giờ Việt Nam.
+KIỂM TRA
+npm test kiểm tra lớp API tài khoản; npm run build kiểm tra TypeScript/build.
+Chi tiết hợp đồng và cách thử toàn luồng: ../BE/HUONG_DAN_AUTH.txt.
+Kiểm tra trực quan bước 2 còn chờ công cụ trình duyệt truy cập được.
 
 NGUỒN TÀI NGUYÊN
 Ảnh minh họa tải từ Unsplash; liên kết gốc và giấy phép nằm trong
