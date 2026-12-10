@@ -1,4 +1,20 @@
-KIỂM TRA FRONTEND TRANG CHỦ LULULOLA — 30/11/2026
+KIỂM TRA FRONTEND LULULOLA — CẬP NHẬT 11/12/2026
+
+Bước 2 (11/12):
+- npm test: 8/8 kiểm thử lớp API tài khoản đạt (Vite SSR + fetch giả lập).
+- npm run build: TypeScript và Vite build đạt.
+- Proxy FE -> BE: /login, /sign-up, /api/health/db, /api/shows HTTP 200;
+  /api/auth/me chưa đăng nhập HTTP 401. MySQL vẫn có 12 bảng.
+- Chuỗi auth qua Vite/MySQL: đăng ký 201 -> đăng nhập 200/cookie ->
+  me 200 -> đăng xuất 200 -> me bằng cookie cũ 401; user thử đã được dọn.
+- Có form đăng ký/đăng nhập thật và Header tài khoản/đăng xuất.
+- Chưa kiểm tra thao tác form, khôi phục phiên bằng F5, menu và bố cục
+  desktop/mobile trực quan: browser host unavailable, Edge access timeout.
+- Hướng dẫn chạy và danh sách cần thử: ../BE/HUONG_DAN_AUTH.txt.
+
+LỊCH SỬ KIỂM TRA 30/11/2026 — GIAO DIỆN DỮ LIỆU MẪU CŨ
+Những kết quả bên dưới thuộc phiên bản trước bước 1/2, không dùng để
+khẳng định giao diện và chức năng hiện tại đã được kiểm tra trực quan.
 
 Đã chạy npm run build thành công.
 Đã kiểm tra HTTP 200 cho trang chủ, 4 ảnh, stylesheet phông chữ và favicon.
