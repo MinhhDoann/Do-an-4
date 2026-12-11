@@ -1,5 +1,5 @@
 ﻿WORKFLOW CODE FE VÀ BE — ĐỒ ÁN 4 LULULOLA
-Cập nhật: 09/12/2026
+Cập nhật: 11/12/2026
 Đối chiếu với: BRIEF_LULULOLA.txt, SQL/Lululola.sql và code hiện có.
 Mục tiêu: biết làm gì trước, sửa file nào, FE gọi API nào và khi nào được coi là xong.
 Tài liệu này là kế hoạch thực hiện; không tự tạo các chức năng còn thiếu.
@@ -38,9 +38,12 @@ Phân công:
 [ĐÃ CÓ] Proxy /api từ Vite sang BE cổng 3001.
 [ĐÃ CÓ 09/12] HomePage gọi API; xử lý tải/rỗng/lỗi và thử lại.
 [ĐÃ CÓ 09/12] Interface suất diễn, api/client.ts và api/shows.ts.
-[CHƯA CÓ] API đăng nhập, đặt vé, thanh toán, quản trị và gửi email.
+[ĐÃ CÓ 11/12] Bốn API auth, bcrypt, cookie HttpOnly, middleware auth/admin.
+[ĐÃ CÓ 11/12] Trang đăng ký/đăng nhập, React Router và khôi phục phiên.
+[CHƯA CÓ] API đặt vé, thanh toán, nghiệp vụ quản trị và gửi email.
 
-LƯU Ý: Mọi API bên dưới ngoài hai API đã có đều là API đề xuất cần viết.
+LƯU Ý: Hai API đọc và bốn API auth ở bước 2 đã có.
+Các API nghiệp vụ ở bước 3 trở đi vẫn là đề xuất cần viết.
 Tên file mới cũng là cấu trúc đề xuất, không phải file đã tồn tại.
 
 3. CẤU TRÚC FILE NÊN DÙNG KHI PHÁT TRIỂN
@@ -109,7 +112,7 @@ Nguyên tắc:
 - Khi tách server.ts, chuyển hai API hiện có sang routes/controller/service,
   bảo đảm giữ hành vi cũ.
 - Thêm parse JSON, middleware lỗi và thư viện cần thiết khi viết API nhận dữ liệu.
-- Chưa có router/phiên đăng nhập trong code; phải triển khai trước khi dùng.
+- Đã có React Router và phiên đăng nhập từ bước 2 (11/12).
 
 4. CÁC GIAI ĐOẠN THỰC HIỆN
 ============================
@@ -155,7 +158,7 @@ Triển khai 09/12:
 BƯỚC 2 — ĐĂNG KÝ, ĐĂNG NHẬP VÀ QUYỀN
 Mục tiêu: BE xác định đúng người mua và admin.
 Bảng: Users.
-API đề xuất:
+API đã triển khai 11/12:
 - POST /api/auth/sign-up
 - POST /api/auth/login
 - POST /api/auth/logout
@@ -175,11 +178,40 @@ FE:
 - Thêm quản lý trạng thái đăng nhập và routing cần thiết.
 - Khôi phục trạng thái qua /auth/me khi tải lại trang.
 Xong khi:
-[ ] Đăng ký xong có hash thật, đăng nhập được.
-[ ] Tài khoản tắt bị từ chối.
-[ ] Người thường không gọi được API admin.
-[ ] FE báo lỗi rõ khi email trùng/sai đăng nhập.
-[ ] Logout làm phiên cũ mất hiệu lực theo cơ chế đã chọn.
+[x] Đăng ký xong có hash thật, đăng nhập được (HTTP + MySQL thật).
+[x] Tài khoản tắt bị từ chối; phiên đang dùng cũng bị thu hồi.
+[x] Middleware admin chặn USER; xác nhận trên endpoint riêng của test.
+    Chưa có API nghiệp vụ admin ở server thật (thuộc bước 6/10).
+[x] FE nhận mã lỗi/thông báo email trùng, sai đăng nhập và hiển thị ở form.
+[x] Logout làm phiên cũ mất hiệu lực, kể cả gửi lại cookie cũ.
+[ ] Thao tác và kiểm tra trực quan toàn bộ luồng trên trình duyệt.
+
+Triển khai 11/12:
+- BE tách routes/controller/service cho auth; giữ nguyên hai API đọc cũ.
+- bcrypt cost 12; mật khẩu mới ít nhất 12 ký tự, tối đa 72 byte UTF-8.
+  Email trim + lowercase; DB UNIQUE ngăn trùng cả khi có yêu cầu đồng thời.
+- Đăng ký luôn USER/Enabled=1, trả 201; chưa tự đăng nhập sau đăng ký.
+- Phiên token ngẫu nhiên 32 byte, lưu SHA-256 trong bộ nhớ một tiến trình BE,
+  hạn tuyệt đối 8 giờ; đăng nhập lại thay phiên của cookie hiện tại.
+  Cookie HttpOnly, SameSite=Lax, Path=/api, Secure khi production/HTTPS.
+  Restart BE thu hồi mọi phiên; không thêm bảng hoặc đổi SQL.
+- POST auth cần JSON và X-CSRF-Protection: 1; kiểm tra Origin nếu có.
+  Giới hạn chung login/sign-up: 20 yêu cầu/IP/15 phút (trong bộ nhớ).
+- requireAuth đọc lại Enabled/Role từ DB; requireAdmin kiểm tra ADMIN.
+- FE có /login, /sign-up, trạng thái tải/lỗi, khóa nút khi gửi,
+  thông báo đăng ký thành công, khôi phục /auth/me khi tải lại/focus cửa sổ.
+  Điều hướng Header/Logo/Footer về các mục trang chủ từ trang tài khoản.
+- BE: npm test đạt 12 kiểm thử; FE: npm test đạt 8 kiểm thử lớp API.
+  BE typecheck và FE build đạt. Kiểm thử BE chỉ dùng tài khoản thử tạm
+  và dọn sau chạy; không tạo admin lâu dài hoặc bật user demo.
+- /login, /sign-up, health/db và shows trả 200 qua Vite;
+  /auth/me chưa đăng nhập trả 401. Database vẫn đúng 12 bảng.
+- Đã thử cả chuỗi đăng ký 201 -> đăng nhập/cookie -> me 200 -> logout
+  -> gửi lại cookie 401 qua proxy Vite, dùng và dọn user tạm.
+- Browser access host unavailable; thử Edge trực tiếp bị hết thời gian
+  chờ cấp quyền truy cập. Chưa xác nhận trực quan desktop/mobile,
+  thao tác form và tải lại trang bằng trình duyệt.
+- Hợp đồng API, cấu hình và cách thử: BE/HUONG_DAN_AUTH.txt.
 
 BƯỚC 3 — CHI TIẾT SUẤT VÀ SƠ ĐỒ GHẾ
 Mục tiêu: xem đúng sơ đồ, vùng, giá và trạng thái của một suất.
@@ -449,7 +481,7 @@ Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
 8. THỨ TỰ NGẮN GỌN ĐỂ THEO DÕI
 ===============================
 [ ] 01. Trang chủ lấy dữ liệu thật
-[ ] 02. Đăng ký/đăng nhập/quyền
+[x] 02. Code đăng ký/đăng nhập/quyền và kiểm thử API (còn kiểm tra UI)
 [ ] 03. Chi tiết suất và ghế SVG
 [ ] 04. Tạo đơn/giữ ghế
 [ ] 05. QR/báo thanh toán/hủy đơn
@@ -460,4 +492,5 @@ Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
 [ ] 10. Quản trị chương trình/suất/sơ đồ/giá
 [ ] 11. Kiểm thử toàn bộ
 
-BƯỚC NÊN LÀM NGAY: Bước 1 — nối HomePage.tsx với GET /api/shows.
+BƯỚC TIẾP THEO: Kiểm tra trực quan bước 2 khi truy cập trình duyệt được;
+sau đó bước 3 — chi tiết suất và sơ đồ ghế.
