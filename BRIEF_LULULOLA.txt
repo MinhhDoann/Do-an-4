@@ -1,6 +1,6 @@
 ﻿BRIEF ĐỒ ÁN 4 — LULULOLA
 Website xem lịch diễn và đặt ghế nghe nhạc
-Ngày cập nhật: 09/12/2026
+Ngày cập nhật: 11/12/2026
 Nguồn đối chiếu: SQL/Lululola.sql, BE/src, FE/src.
 Tài liệu mô tả cả thiết kế nghiệp vụ và tình trạng triển khai hiện tại.
 Các mục ghi “cần làm” chưa phải chức năng đã chạy hoàn chỉnh.
@@ -13,8 +13,8 @@ Admin duyệt thanh toán thủ công trong bản demo.
 Sau khi được duyệt, hệ thống gửi email xác nhận/biên nhận cho người mua.
 
 Công nghệ và cấu trúc:
-- FE: React, TypeScript, Vite; file giao diện .tsx, function component.
-- BE: Node.js, TypeScript, Express, mysql2.
+- FE: React, TypeScript, Vite, React Router; file giao diện .tsx.
+- BE: Node.js, TypeScript, Express, mysql2, bcryptjs.
 - Database: MySQL; Workbench là công cụ mở, quản lý và chạy SQL.
 - Thư mục hiện tại: DoAn4/FE, DoAn4/BE, DoAn4/SQL.
 - File tạo database duy nhất: SQL/Lululola.sql.
@@ -546,6 +546,37 @@ Chỉ mục đáng chú ý:
 - Chưa xác nhận trực quan bằng trình duyệt do công cụ lỗi kết nối;
   cần thử lại khi có suất diễn thật và kiểm tra sửa DB rồi tải trang.
 
+Đăng ký/đăng nhập/quyền — triển khai và kiểm tra API ngày 11/12:
+- POST /api/auth/sign-up: name, email, password, phone tùy chọn;
+  trả 201 {user}; email trùng trả 409 EMAIL_EXISTS.
+- POST /api/auth/login: email, password; trả 200 {user} và cookie;
+  sai thông tin/tài khoản tắt trả 401 INVALID_CREDENTIALS.
+- POST /api/auth/logout: body {}; trả 200, xóa cookie và phiên phía BE.
+- GET /api/auth/me: yêu cầu phiên hợp lệ; trả {user} hoặc 401 AUTH_REQUIRED.
+- user chỉ có id dạng chuỗi, name, email, phone, role; không lộ PasswordHash.
+- Email trim/lowercase, đăng ký luôn USER và bật; bcrypt cost 12.
+  Mật khẩu mới từ 12 ký tự đến 72 byte UTF-8, không trim mật khẩu.
+- Cookie HttpOnly/SameSite=Lax/Path=/api, Secure khi production hoặc HTTPS.
+  Token ngẫu nhiên, hạn 8 giờ, lưu digest trong bộ nhớ BE một tiến trình.
+  Restart BE cần đăng nhập lại; logout thu hồi cookie cũ ở server.
+  Không thêm bảng thứ 13 hoặc thay đổi schema.
+- POST auth cần JSON + X-CSRF-Protection: 1; kiểm tra Origin theo cấu hình.
+  Login/sign-up giới hạn chung 20 yêu cầu/IP/15 phút trong bộ nhớ.
+- Middleware auth/admin đọc lại Enabled/Role từ DB, chặn USER và user bị tắt.
+  Middleware admin đã thử với endpoint chỉ có trong test; API nghiệp vụ
+  admin vẫn chờ bước 6/10, không có endpoint giả được đưa vào server thật.
+- FE có /login, /sign-up, quản lý tài khoản qua AuthContext, khôi phục phiên
+  bằng /auth/me lúc tải lại/focus; Header hiển thị tài khoản/đăng xuất.
+- 12 kiểm thử BE qua HTTP + MySQL thật và 8 kiểm thử lớp API FE đạt;
+  BE typecheck/FE build đạt. Tài khoản thử đã được dọn, user demo giữ nguyên.
+- Kiểm tra proxy Vite: hai trang auth và hai API đọc trả 200,
+  /auth/me ẩn danh trả 401; vẫn có 12 bảng.
+- Chuỗi đăng ký -> đăng nhập -> me -> logout -> me bằng cookie cũ đã
+  thử qua proxy Vite với MySQL thật và dọn tài khoản thử sau khi xong.
+- Chưa kiểm tra trực quan/thao tác browser: browser host không truy cập
+  được, fallback Edge bị hết thời gian chờ quyền truy cập.
+- Hợp đồng và hướng dẫn chi tiết: BE/HUONG_DAN_AUTH.txt.
+
 12.2. Đã có xử lý ở SQL nhưng chưa có luồng FE–BE hoàn chỉnh
 - Tạo đơn và giữ ghế.
 - Báo đã thanh toán.
@@ -556,7 +587,7 @@ Chỉ mục đáng chú ý:
 - Lưu kết quả gửi mail.
 
 12.3. Cần triển khai tiếp
-- Đăng ký/đăng nhập, tạo và kiểm tra password hash, phiên đăng nhập.
+- Kiểm tra trực quan đăng ký/đăng nhập, tải lại phiên và giao diện mobile.
 - API chi tiết suất, sơ đồ, giá và trạng thái ghế.
 - API tạo/xem/hủy đơn có kiểm tra quyền sở hữu.
 - Giao diện chọn ghế SVG và đồng hồ hạn giữ.
@@ -640,20 +671,24 @@ Kiểm tra trực tiếp BE:
 Kiểm tra kiểu dữ liệu/code:
   BE: npm run typecheck
   FE: npm run build
+  BE và FE: npm test (BE cần MySQL; chỉ dùng và dọn tài khoản thử tạm).
 
 Lưu ý:
 - Workbench không bắt buộc phải mở để ứng dụng chạy;
   dịch vụ MySQL Server mới là thành phần cần hoạt động.
 - Nếu đổi PORT của BE, cập nhật target trong FE/vite.config.ts.
 - Khởi động lại BE khi đổi .env.
-- Chưa tự thêm tài khoản có thể đăng nhập hoặc tự bật user demo.
+- Có thể tự đăng ký tài khoản USER qua /sign-up; chưa tạo admin lâu dài
+  và không tự bật user demo. Test tạo tài khoản tạm rồi dọn.
+- Đổi cổng Vite thì cập nhật AUTH_TRUSTED_ORIGINS; xem BE/.env.example.
+- Phiên lưu bộ nhớ, restart BE cần đăng nhập lại; chỉ chạy một BE.
 - Không công bố rằng hệ thống đặt vé hoàn chỉnh chỉ vì API kết nối đã chạy.
 
 16. THỨ TỰ PHÁT TRIỂN TIẾP THEO ĐỀ XUẤT
 ==========================================
 1) Đã nối danh sách trang chủ với API thật; kiểm tra trực quan và dữ liệu
    thay đổi thực tế còn chờ có suất diễn phù hợp.
-2) Làm đăng ký/đăng nhập và kiểm tra quyền.
+2) Đã code/kiểm thử API đăng ký/đăng nhập/quyền; còn kiểm tra browser.
 3) Làm chi tiết suất, sơ đồ ghế và tạo đơn qua NewOrder.
 4) Làm trang đơn/QR và SendPayment.
 5) Làm admin duyệt qua CheckPayment.
