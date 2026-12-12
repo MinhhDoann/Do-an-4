@@ -10,6 +10,8 @@
     "dev": "node --watch --env-file=.env src/server.ts",
     "start": "node --env-file=.env src/server.ts",
     "db:check": "node --env-file=.env src/check-db.ts",
+    "db:booking": "node --env-file=.env src/setup-booking.ts",
+    "db:demo-shows": "node --env-file=.env src/demo-shows.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file=.env --test test/*.test.ts"
   },
