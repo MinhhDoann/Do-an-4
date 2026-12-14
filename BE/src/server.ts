@@ -2,12 +2,16 @@ import express from "express";
 import type { RowDataPacket } from "mysql2";
 import { apiPort, checkDb, db, dbError } from "./db.ts";
 import { authRoutes } from "./routes/auth.routes.ts";
+import { showRoutes } from "./routes/show.routes.ts";
+import { orderRoutes } from "./routes/order.routes.ts";
 import { errorHandler } from "./middleware/error.ts";
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
 app.use("/api/auth", authRoutes);
+app.use("/api/show-times", showRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.get("/api/health/db", async (_req, res) => {
   try {
