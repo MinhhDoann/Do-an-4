@@ -10,7 +10,7 @@ export function showMonth(date: string): string {
   return `${parts.find((part) => part.type === "year")!.value}-${parts.find((part) => part.type === "month")!.value}`;
 }
 
-function isShowTime(value: unknown): value is ShowTimeResponse {
+export function isShowTime(value: unknown): value is ShowTimeResponse {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
   return ["id", "showId"].every((key) => typeof row[key] === "string" && /^\d+$/.test(row[key]))

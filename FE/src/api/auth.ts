@@ -1,5 +1,5 @@
 import type { AuthUser, SignUpInput } from "../types";
-import { ApiError, authJson } from "./client";
+import { ApiError, requestJson as authJson } from "./client";
 
 function readUser(data: unknown): AuthUser {
   if (typeof data === "object" && data !== null && "user" in data) {
