@@ -1,21 +1,23 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import AuthLayout from "../component/AuthLayout";
+import { returnPath } from "../utils/booking";
 
 export default function LoginPage() {
   const auth = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const registered = location.state?.registered === true;
+  const from = returnPath(location.state?.from);
+  const seatIds = location.state?.seatIds;
   const [email, setEmail] = useState(typeof location.state?.email === "string" ? location.state.email : "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  if (auth.user) return <Navigate to="/" replace />;
+  if (auth.user) return <Navigate to={from} replace state={{ seatIds }} />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,7 +27,6 @@ export default function LoginPage() {
     try {
       await auth.login(email, password);
       setPassword("");
-      navigate("/", { replace: true });
     } catch (failure) {
       setError(failure instanceof Error && failure.name !== "TimeoutError" && failure.name !== "TypeError"
         ? failure.message : "Không kết nối được dịch vụ tài khoản. Vui lòng thử lại.");
@@ -52,7 +53,7 @@ export default function LoginPage() {
           {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
-      <p className="auth-switch">Chưa có tài khoản? <Link to="/sign-up">Đăng ký ngay</Link></p>
+      <p className="auth-switch">Chưa có tài khoản? <Link to="/sign-up" state={{ from, seatIds }}>Đăng ký ngay</Link></p>
     </AuthLayout>
   );
 }

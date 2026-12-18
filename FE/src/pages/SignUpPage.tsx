@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { returnPath } from "../utils/booking";
 import { signUp } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import AuthLayout from "../component/AuthLayout";
@@ -8,6 +9,9 @@ import AuthLayout from "../component/AuthLayout";
 export default function SignUpPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const from = returnPath(state?.from);
+  const seatIds = state?.seatIds;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -16,7 +20,7 @@ export default function SignUpPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  if (auth.user) return <Navigate to="/" replace />;
+  if (auth.user) return <Navigate to={from} replace state={{ seatIds }} />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,7 +34,7 @@ export default function SignUpPage() {
     try {
       const user = await signUp({ name, email, phone, password });
       setPassword(""); setConfirmation("");
-      navigate("/login", { replace: true, state: { registered: true, email: user.email } });
+      navigate("/login", { replace: true, state: { registered: true, email: user.email, from, seatIds } });
     } catch (failure) {
       setError(failure instanceof Error && failure.name !== "TimeoutError" && failure.name !== "TypeError"
         ? failure.message : "Không kết nối được dịch vụ tài khoản. Vui lòng thử lại.");
@@ -63,7 +67,7 @@ export default function SignUpPage() {
           {submitting ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
         </button>
       </form>
-      <p className="auth-switch">Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
+      <p className="auth-switch">Đã có tài khoản? <Link to="/login" state={{ from, seatIds }}>Đăng nhập</Link></p>
     </AuthLayout>
   );
 }
