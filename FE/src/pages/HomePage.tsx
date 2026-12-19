@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { Link } from "react-router";
 import type { LiveShow } from "../types";
 import Icon from "../component/Icon";
 import ShowCard from "../component/ShowCard";
@@ -448,16 +449,15 @@ export default function HomePage() {
             <div className="booking-note">
               <Icon name="sun" size={20} />
               <p>
-                Chức năng đăng nhập, chọn ghế và thanh toán sẽ được bổ sung
-                ở bước tiếp theo. Hệ thống ngừng nhận đơn mới trước giờ diễn 2 tiếng.
+                Bạn có thể chọn tối đa 6 ghế. Hệ thống ngừng nhận đơn mới trước giờ diễn 2 tiếng.
               </p>
             </div>
-            <button
+            <Link
               className="button button-primary modal-done"
-              onClick={() => setSelected(null)}
+              to={`/show-times/${selected.id}`}
             >
-              Tiếp tục khám phá
-            </button>
+              Xem suất diễn và chọn ghế
+            </Link>
           </div>
         </Modal>
       )}
