@@ -1,4 +1,15 @@
-KIỂM TRA FRONTEND LULULOLA — CẬP NHẬT 11/12/2026
+KIỂM TRA FRONTEND LULULOLA — CẬP NHẬT 31/12/2026
+
+Bước 3 và 4 (31/12)
+- npm test đạt 15/15 theo Node Test Runner, gồm cả nhóm cha.
+- React + jsdom với API giả lập đã thử mở chi tiết, chọn tối đa 6 ghế,
+  chặn ghế không trống, giữ lựa chọn sau đăng nhập, xử lý lỗi 409,
+  tạo đơn, hiển thị hạn giữ và đọc lại trạng thái khi hết giờ.
+- npm run build đạt. API qua Vite trả đúng 48 ghế ở mỗi suất minh họa,
+  ghế A4 có giá 550.000 và 600.000 đồng. Đọc đơn hoạt động khi chưa
+  đăng nhập trả 401.
+- Chưa kiểm tra trực quan bằng trình duyệt. Cần thử cuộn sơ đồ trên
+  điện thoại, thao tác bàn phím và tải lại trang đơn trên trình duyệt thật.
 
 Bước 2 (11/12):
 - npm test: 8/8 kiểm thử lớp API tài khoản đạt (Vite SSR + fetch giả lập).
