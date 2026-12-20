@@ -1,6 +1,6 @@
 ﻿BRIEF ĐỒ ÁN 4 — LULULOLA
 Website xem lịch diễn và đặt ghế nghe nhạc
-Ngày cập nhật: 11/12/2026
+Ngày cập nhật: 31/12/2026
 Nguồn đối chiếu: SQL/Lululola.sql, BE/src, FE/src.
 Tài liệu mô tả cả thiết kế nghiệp vụ và tình trạng triển khai hiện tại.
 Các mục ghi “cần làm” chưa phải chức năng đã chạy hoàn chỉnh.
@@ -541,7 +541,7 @@ Chỉ mục đáng chú ý:
   và giới hạn chờ 15 giây. Không thay dữ liệu lỗi bằng danh sách mẫu.
 - Thẻ và modal xử lý ảnh thiếu/lỗi, mô tả thiếu, giá chưa công bố.
 - Kiểm tra 09/12: DB đủ 12 bảng; API trực tiếp và proxy trả HTTP 200,
-  hiện chưa có suất phù hợp nên trả []. Các nhánh dữ liệu/lỗi và đổi
+  lúc đó chưa có suất phù hợp nên trả []. Các nhánh dữ liệu/lỗi và đổi
   tháng đã kiểm tra ở lớp API bằng dữ liệu giả lập. FE build thành công.
 - Chưa xác nhận trực quan bằng trình duyệt do công cụ lỗi kết nối;
   cần thử lại khi có suất diễn thật và kiểm tra sửa DB rồi tải trang.
@@ -577,8 +577,28 @@ Chỉ mục đáng chú ý:
   được, fallback Edge bị hết thời gian chờ quyền truy cập.
 - Hợp đồng và hướng dẫn chi tiết: BE/HUONG_DAN_AUTH.txt.
 
+Chi tiết suất, chọn ghế và tạo đơn — kiểm tra ngày 31/12/2026
+- GET /api/show-times/:id trả thông tin suất, sơ đồ, giờ máy chủ và hạn
+  nhận đơn. GET /api/show-times/:id/seats bổ sung tọa độ, vùng, màu,
+  giá và trạng thái ghế, không trả thông tin người giữ.
+- Trang chi tiết dẫn tới sơ đồ SVG. Khách chọn tối đa 6 ghế trống,
+  đăng nhập rồi trở về lựa chọn còn hợp lệ. Khi có tranh chấp, FE tải
+  lại sơ đồ và bỏ các ghế không còn trống.
+- POST /api/orders yêu cầu đăng nhập, JSON và bảo vệ CSRF như API auth.
+  BE lấy userId từ phiên, kiểm tra thông tin người mua và gọi NewOrder.
+  Giá lấy từ MySQL, mỗi đơn giữ ghế 15 phút. Suất ngừng nhận đơn trước
+  giờ diễn 2 giờ. Một tài khoản chỉ có một đơn HELD còn hạn hoặc REVIEW.
+- GET /api/orders/:id chỉ trả đơn của chính người mua. GET /api/orders/active
+  tìm lại đơn hoạt động của tài khoản. Trang đơn đếm ngược theo giờ server
+  và đọc lại khi hết hạn. GET tính trạng thái hết hạn, NewOrder dọn các
+  lượt giữ quá hạn khi tạo đơn mới. Chưa có tác vụ dọn định kỳ.
+- Đã thử hai phiên tranh cùng một ghế trên MySQL riêng, kết quả 201 và
+  409. Đã thử chặn truy cập đơn người khác và giữ nguyên giá đã chốt.
+- MySQL phát triển có hai suất minh họa 16 và 17/01/2027 dùng chung 48 ghế,
+  mỗi suất có 3 vùng giá và một ghế khóa. Không tạo tài khoản minh họa.
+  Xem FE/HUONG_DAN.txt để chạy thử và FE/KIEM_TRA.txt để xem kết quả.
+
 12.2. Đã có xử lý ở SQL nhưng chưa có luồng FE–BE hoàn chỉnh
-- Tạo đơn và giữ ghế.
 - Báo đã thanh toán.
 - Admin duyệt/từ chối.
 - Hủy đơn đang giữ.
@@ -588,16 +608,13 @@ Chỉ mục đáng chú ý:
 
 12.3. Cần triển khai tiếp
 - Kiểm tra trực quan đăng ký/đăng nhập, tải lại phiên và giao diện mobile.
-- API chi tiết suất, sơ đồ, giá và trạng thái ghế.
-- API tạo/xem/hủy đơn có kiểm tra quyền sở hữu.
-- Giao diện chọn ghế SVG và đồng hồ hạn giữ.
+- API hủy đơn đang giữ có kiểm tra quyền sở hữu.
 - Trang QR demo và nút báo đã thanh toán.
 - API/màn hình admin duyệt thanh toán, quản lý dữ liệu.
 - Job định kỳ gọi ExpireOrders.
 - Dịch vụ gửi email và job gọi SetMail sau kết quả gửi.
 - Kiểm tra giao diện với suất diễn thật và thay đổi dữ liệu trong DB.
 - Quy tắc phân loại chương trình vì SQL hiện chưa có cột thể loại.
-- Xử lý tải dữ liệu, danh sách rỗng, lỗi kết nối và tranh chấp ghế.
 - Kiểm thử xuyên suốt FE–BE–MySQL.
 Các chức năng ở 12.3 là kế hoạch, không phải API đã tồn tại.
 
@@ -671,7 +688,8 @@ Kiểm tra trực tiếp BE:
 Kiểm tra kiểu dữ liệu/code:
   BE: npm run typecheck
   FE: npm run build
-  BE và FE: npm test (BE cần MySQL; chỉ dùng và dọn tài khoản thử tạm).
+  BE và FE: npm test. Test auth BE dùng tài khoản thử tạm và dọn sau đó.
+  Test đặt ghế cần quyền tạo, xóa schema MySQL thử riêng và tạo procedure.
 
 Lưu ý:
 - Workbench không bắt buộc phải mở để ứng dụng chạy;
@@ -686,14 +704,14 @@ Lưu ý:
 
 16. THỨ TỰ PHÁT TRIỂN TIẾP THEO ĐỀ XUẤT
 ==========================================
-1) Đã nối danh sách trang chủ với API thật; kiểm tra trực quan và dữ liệu
-   thay đổi thực tế còn chờ có suất diễn phù hợp.
-2) Đã code/kiểm thử API đăng ký/đăng nhập/quyền; còn kiểm tra browser.
-3) Làm chi tiết suất, sơ đồ ghế và tạo đơn qua NewOrder.
-4) Làm trang đơn/QR và SendPayment.
-5) Làm admin duyệt qua CheckPayment.
-6) Làm dọn hạn, gửi email và theo dõi gửi lỗi.
-7) Kiểm thử đồng thời, quyền truy cập và toàn bộ luồng mua.
+Đã triển khai bước 1–4. Cần kiểm tra trực quan ở trình duyệt thật.
+5) Thêm QR demo vào trang đơn, hủy đơn và báo đã thanh toán.
+6) Làm admin duyệt qua CheckPayment.
+7) Dọn các đơn hết hạn theo lịch.
+8) Gửi email và theo dõi gửi lỗi.
+9) Hiển thị lịch sử đơn của khách.
+10) Quản trị chương trình, suất, sơ đồ và giá.
+11) Kiểm thử toàn bộ luồng mua và hoàn thiện báo cáo.
 
 File brief này dùng làm tài liệu bàn giao, định hướng code và đối chiếu SQL.
 Khi schema/API thay đổi, cần cập nhật brief theo code thực tế.

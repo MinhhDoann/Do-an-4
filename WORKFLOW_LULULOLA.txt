@@ -1,5 +1,5 @@
 ﻿WORKFLOW CODE FE VÀ BE — ĐỒ ÁN 4 LULULOLA
-Cập nhật: 11/12/2026
+Cập nhật: 31/12/2026
 Đối chiếu với: BRIEF_LULULOLA.txt, SQL/Lululola.sql và code hiện có.
 Mục tiêu: biết làm gì trước, sửa file nào, FE gọi API nào và khi nào được coi là xong.
 Tài liệu này là kế hoạch thực hiện; không tự tạo các chức năng còn thiếu.
@@ -40,11 +40,10 @@ Phân công:
 [ĐÃ CÓ 09/12] Interface suất diễn, api/client.ts và api/shows.ts.
 [ĐÃ CÓ 11/12] Bốn API auth, bcrypt, cookie HttpOnly, middleware auth/admin.
 [ĐÃ CÓ 11/12] Trang đăng ký/đăng nhập, React Router và khôi phục phiên.
-[CHƯA CÓ] API đặt vé, thanh toán, nghiệp vụ quản trị và gửi email.
+[ĐÃ CÓ] Chi tiết suất, sơ đồ SVG, tạo và xem đơn giữ ghế 15 phút.
+[CHƯA CÓ] QR, hủy đơn, thanh toán, quản trị, job dọn đơn và email.
 
-LƯU Ý: Hai API đọc và bốn API auth ở bước 2 đã có.
-Các API nghiệp vụ ở bước 3 trở đi vẫn là đề xuất cần viết.
-Tên file mới cũng là cấu trúc đề xuất, không phải file đã tồn tại.
+Các API ở bước 5 trở đi là kế hoạch, trừ API xem đơn đã làm ở bước 4.
 
 3. CẤU TRÚC FILE NÊN DÙNG KHI PHÁT TRIỂN
 ========================================
@@ -216,7 +215,7 @@ Triển khai 11/12:
 BƯỚC 3 — CHI TIẾT SUẤT VÀ SƠ ĐỒ GHẾ
 Mục tiêu: xem đúng sơ đồ, vùng, giá và trạng thái của một suất.
 Bảng: Shows, ShowTimes, Places, SeatMaps, Areas, Seats, SeatPrices, ShowSeats.
-API đề xuất:
+API đã triển khai:
 - GET /api/show-times/:id
 - GET /api/show-times/:id/seats
 BE:
@@ -231,20 +230,22 @@ FE:
 - Chỉ cho chọn ghế AVAILABLE, tối đa 6 ghế.
 - Làm mới trạng thái khi vào trang và sau lỗi ghế vừa được người khác lấy.
 Xong khi:
-[ ] Hai suất cùng sơ đồ vẫn có trạng thái/giá độc lập.
-[ ] Ghế đã giữ/đã bán/bị khóa không chọn được.
-[ ] Suất ngừng đặt vẫn xem được nhưng không tạo đơn mới.
-[ ] Ghế được vẽ và hiển thị giá đúng.
+[x] Hai suất cùng sơ đồ vẫn có trạng thái/giá độc lập.
+[x] Ghế đã giữ/đã bán/bị khóa không chọn được.
+[x] Suất ngừng đặt vẫn xem được nhưng không tạo đơn mới.
+[x] Kiểm tra ghế SVG và giá qua React/jsdom cùng API qua Vite.
+[ ] Kiểm tra trực quan bố cục trên máy tính và điện thoại.
 
 BƯỚC 4 — TẠO ĐƠN VÀ GIỮ GHẾ 15 PHÚT
 Mục tiêu: tạo đơn thật, tránh đặt trùng.
 Bảng: Users, Orders, OrderSeats, ShowSeats, SeatPrices.
-API đề xuất:
+API đã triển khai:
 - POST /api/orders
   Input: showTimeId, seatIds (1..6), buyerName, phone, email.
   Không nhận userId, total, price hoặc trạng thái làm dữ liệu đáng tin.
   Output tối thiểu: orderId, state, total, holdUntil, serverTime.
 - GET /api/orders/:id
+- GET /api/orders/active trả đơn HELD còn hạn hoặc REVIEW của phiên hiện tại.
 BE:
 - Yêu cầu auth, lấy userId từ phiên.
 - Kiểm tra dữ liệu đầu vào, gọi NewOrder.
@@ -261,11 +262,22 @@ FE:
 - Thành công chuyển OrderPage.tsx; lỗi tranh chấp thì tải lại ghế.
 - Không tự quyết định đặt thành công trước phản hồi BE.
 Xong khi:
-[ ] Đặt từ 1 đến 6 ghế đúng giá.
-[ ] Có một đơn HELD, chi tiết giá và ghế cùng suất.
-[ ] Đơn thứ hai của cùng user bị chặn khi đã có đơn hoạt động.
-[ ] Hai user đồng thời đặt cùng ghế: chỉ một người thành công.
-[ ] Không được xem đơn của người khác bằng cách đổi URL.
+[x] Đặt từ 1 đến 6 ghế đúng giá.
+[x] Có một đơn HELD, chi tiết giá và ghế cùng suất.
+[x] Đơn thứ hai của cùng user bị chặn khi đã có đơn hoạt động.
+[x] Hai phiên cùng đặt một ghế, chỉ một phiên được tạo đơn.
+[x] Không được xem đơn của người khác bằng cách đổi URL.
+
+Kiểm tra bước 3–4 ngày 31/12/2026
+- BE đạt npm run typecheck. Trong thư mục BE chạy
+  node --env-file=.env --test test/booking.test.ts
+  để kiểm thử HTTP với MySQL cục bộ. Cần quyền tạo và xóa schema thử
+  riêng cùng quyền tạo procedure. Đạt 4/4, đã dọn schema thử.
+- FE đạt npm test và npm run build. Đã thử đăng nhập quay về ghế đã chọn,
+  tải lại sau tranh chấp, xác nhận đơn, tự kiểm tra lại khi hết hạn.
+- GET chỉ tính trạng thái có hiệu lực. NewOrder gọi ClearHolds trong
+  giao dịch tạo đơn. Job dọn định kỳ vẫn thuộc bước 7.
+- Hướng dẫn chạy hai suất minh họa cho ngày báo cáo ở FE/HUONG_DAN.txt.
 
 BƯỚC 5 — QR DEMO, HỦY ĐƠN VÀ BÁO ĐÃ THANH TOÁN
 Mục tiêu: khách hoàn thành thao tác trong hạn giữ.
@@ -464,6 +476,8 @@ MySQL Server cần đang chạy; không bắt buộc mở cửa sổ Workbench.
 
 Terminal BE, tại DoAn4/BE:
   npm run db:check
+  npm run db:booking       (bổ sung ClearHolds và NewOrder còn thiếu)
+  npm run db:demo-shows    (tùy chọn, không tạo tài khoản)
   npm run dev
 
 Terminal FE, tại DoAn4/FE:
@@ -480,10 +494,10 @@ Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
 
 8. THỨ TỰ NGẮN GỌN ĐỂ THEO DÕI
 ===============================
-[ ] 01. Trang chủ lấy dữ liệu thật
+[x] 01. Trang chủ lấy dữ liệu thật
 [x] 02. Code đăng ký/đăng nhập/quyền và kiểm thử API (còn kiểm tra UI)
-[ ] 03. Chi tiết suất và ghế SVG
-[ ] 04. Tạo đơn/giữ ghế
+[x] 03. Chi tiết suất và ghế SVG
+[x] 04. Tạo đơn/giữ ghế
 [ ] 05. QR/báo thanh toán/hủy đơn
 [ ] 06. Admin duyệt thanh toán
 [ ] 07. Job dọn đơn hết hạn
@@ -492,5 +506,6 @@ Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
 [ ] 10. Quản trị chương trình/suất/sơ đồ/giá
 [ ] 11. Kiểm thử toàn bộ
 
-BƯỚC TIẾP THEO: Kiểm tra trực quan bước 2 khi truy cập trình duyệt được;
-sau đó bước 3 — chi tiết suất và sơ đồ ghế.
+BƯỚC TIẾP THEO — Bước 5, QR demo, hủy đơn và báo thanh toán.
+Kiểm tra các procedure VoidOrder và SendPayment trên MySQL trước khi nối API.
+Kiểm tra trực quan các bước 1–4 khi truy cập được trình duyệt.
