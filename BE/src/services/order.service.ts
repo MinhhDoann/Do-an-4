@@ -6,7 +6,7 @@ import type { NewOrderInput } from "../types/order.ts";
 interface OrderRow extends RowDataPacket {
   orderId: string; showTimeId: string; name: string; startAt: Date; place: string; address: string;
   buyerName: string; phone: string; email: string; state: string; total: string;
-  madeAt: Date; holdUntil: Date; serverTime: Date;
+  madeAt: Date; holdUntil: Date; serverTime: Date; sentAt: Date | null; checkedAt: Date | null;
   seatId: string; seatName: string; areaName: string; price: string;
 }
 
@@ -20,9 +20,11 @@ export async function readOrder(userId: string, orderId?: string, source: Pool |
            CASE WHEN o.State='HELD' AND o.HoldUntil <= UTC_TIMESTAMP(3)
                 THEN 'EXPIRED' ELSE o.State END AS state,
            o.Total AS total, o.MadeAt AS madeAt, o.HoldUntil AS holdUntil,
+           pay.SentAt AS sentAt, pay.CheckAt AS checkedAt,
            UTC_TIMESTAMP(3) AS serverTime, os.SeatId AS seatId,
            s.Name AS seatName, a.Name AS areaName, os.Price AS price
     FROM Orders o
+    LEFT JOIN Payments pay ON pay.OrderId=o.Id
     JOIN ShowTimes t ON t.Id=o.ShowTimeId
     JOIN Shows h ON h.Id=t.ShowId
     JOIN SeatMaps m ON m.Id=t.SeatMapId
@@ -43,7 +45,7 @@ export async function readOrder(userId: string, orderId?: string, source: Pool |
   })) };
 }
 
-function salesError(error: unknown) {
+export function salesError(error: unknown) {
   const errno = typeof error === "object" && error && "errno" in error ? error.errno : null;
   switch (errno) {
     case 50100: return new ApiError(503, "SALES_BUSY", "Hệ thống đang bận. Bạn thử lại sau ít phút nhé.");
@@ -54,7 +56,30 @@ function salesError(error: unknown) {
     case 50105: return new ApiError(400, "INVALID_SEATS", "Vui lòng chọn từ 1 đến 6 ghế khác nhau.");
     case 50106:
     case 50107: return new ApiError(409, "SEAT_UNAVAILABLE", "Có ghế vừa hết chỗ. Vui lòng kiểm tra lại lựa chọn.");
+    case 50108: return new ApiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn của bạn.");
+    case 50109: return new ApiError(409, "HOLD_ENDED", "Đơn không còn giữ ghế. Vui lòng kiểm tra trạng thái đơn.");
+    case 50110:
+    case 50111:
+    case 50115: return new ApiError(409, "ORDER_MISMATCH", "Ghế hoặc số tiền không khớp với đơn. Vui lòng liên hệ quản trị viên.");
+    case 50112: return new ApiError(400, "INVALID_DECISION", "Vui lòng chọn chấp nhận hoặc từ chối.");
+    case 50113: return new ApiError(403, "ADMIN_REQUIRED", "Bạn không có quyền duyệt thanh toán.");
+    case 50114: return new ApiError(409, "NOT_WAITING", "Đơn không còn chờ duyệt hoặc số tiền không khớp.");
+    case 50116: return new ApiError(401, "AUTH_REQUIRED", "Vui lòng đăng nhập lại.");
+    case 50117: return new ApiError(409, "NOT_HELD", "Chỉ có thể hủy đơn đang giữ ghế.");
     default: return error;
+  }
+}
+
+export async function updateBuyerOrder(userId: string, orderId: string, action: "payment" | "void") {
+  // Return the same 404 for a missing order and someone else's order.
+  // Both procedures recheck ownership and state under the sales lock.
+  if (action === "void") await readOrder(userId, orderId);
+  try {
+    const sql = action === "payment" ? "CALL SendPayment(?, ?)" : "CALL VoidOrder(?, ?)";
+    await db.execute(sql, [userId, orderId]);
+    return await readOrder(userId, orderId);
+  } catch (error) {
+    throw salesError(error);
   }
 }
 

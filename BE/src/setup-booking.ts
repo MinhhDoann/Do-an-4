@@ -6,7 +6,7 @@ import { db } from "./db.ts";
 const sql = await readFile(new URL("../../SQL/Lululola.sql", import.meta.url), "utf8");
 const connection = await db.getConnection();
 try {
-  for (const name of ["ClearHolds", "NewOrder"]) {
+  for (const name of ["ClearHolds", "NewOrder", "SendPayment", "VoidOrder", "CheckPayment", "ExpireOrders"]) {
     const [rows] = await connection.execute<RowDataPacket[]>(
       "SELECT 1 FROM information_schema.routines WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE' AND ROUTINE_NAME = ?",
       [name],
