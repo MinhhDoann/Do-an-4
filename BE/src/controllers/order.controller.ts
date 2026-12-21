@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { ApiError } from "../middleware/error.ts";
-import { createOrder, readOrder } from "../services/order.service.ts";
+import { createOrder, readOrder, updateBuyerOrder } from "../services/order.service.ts";
 import type { NewOrderInput } from "../types/order.ts";
 import { readId } from "./id.ts";
 
@@ -44,3 +44,9 @@ export const detail: RequestHandler = async (req, res) => {
 export const active: RequestHandler = async (req, res) => {
   res.json({ order: await readOrder(req.authUser!.id) });
 };
+
+export function buyerAction(action: "payment" | "void"): RequestHandler {
+  return async (req, res) => {
+    res.json(await updateBuyerOrder(req.authUser!.id, readId(req.params.id), action));
+  };
+}
