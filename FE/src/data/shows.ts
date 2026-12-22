@@ -14,6 +14,6 @@ export const faq: FaqItem[] = [
   {
     question: "Thanh toán và xác nhận vé ra sao?",
     answer:
-      "Bản minh họa hiện hỗ trợ giữ ghế. Đơn đang giữ chưa phải vé đã thanh toán. Chức năng thanh toán và xác nhận vé sẽ được bổ sung sau.",
+      "Mã QR chỉ để minh họa, không chuyển tiền thật. Khi còn hạn giữ, bấm “Tôi đã thanh toán” để gửi yêu cầu. Quản trị viên sẽ kiểm tra trong vòng 24 giờ theo dự kiến. Bạn có thể hủy đơn trước khi gửi yêu cầu.",
   },
 ];

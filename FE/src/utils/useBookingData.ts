@@ -19,7 +19,10 @@ export function useBookingData<T>(id: string, load: (id: string, signal: AbortSi
     return () => controller.abort();
   }, [id, load, attempt]);
   const reload = useCallback(() => setAttempt(n => n + 1), []);
-  return { ...state, data: id === state.id ? state.data : undefined, reload };
+  const replaceData = useCallback((data: T) => {
+    setState({ id, data, loading: false, received: Date.now() });
+  }, [id]);
+  return { ...state, data: id === state.id ? state.data : undefined, reload, replaceData };
 }
 
 // Only wake the seat map at the cutoff. The per-second timer is for receipts.
