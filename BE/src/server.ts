@@ -4,6 +4,8 @@ import { apiPort, checkDb, db, dbError } from "./db.ts";
 import { authRoutes } from "./routes/auth.routes.ts";
 import { showRoutes } from "./routes/show.routes.ts";
 import { orderRoutes } from "./routes/order.routes.ts";
+import { adminRoutes } from "./routes/admin.routes.ts";
+import { startHoldJob } from "./jobs/hold.job.ts";
 import { errorHandler } from "./middleware/error.ts";
 
 const app = express();
@@ -12,6 +14,7 @@ app.use(express.json({ limit: "16kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/show-times", showRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/api/health/db", async (_req, res) => {
   try {
@@ -63,7 +66,9 @@ app.use(errorHandler);
 try {
   const result = await checkDb();
   console.log(`Connected: ${result.name}. Tables: ${result.tableCount}.`);
+  let job: ReturnType<typeof startHoldJob> | undefined;
   const server = app.listen(apiPort, "127.0.0.1", () => {
+    job = startHoldJob();
     console.log(`API: http://127.0.0.1:${apiPort}/api/health/db`);
   });
   server.on("error", async () => {
@@ -73,6 +78,7 @@ try {
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
+      job?.stop();
       server.close(() => { void db.end(); });
     });
   }
