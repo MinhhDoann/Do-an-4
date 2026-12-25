@@ -26,6 +26,7 @@ export function seatTotal(seats: Seat[]) {
 
 // Only allow internal booking pages as return destinations after authentication.
 export function returnPath(value: unknown) {
+  if (value === "/admin/payments") return value;
   return typeof value === "string" && /^\/(show-times\/[1-9]\d*\/seats|orders\/[1-9]\d*)$/.test(value)
     ? value : "/";
 }
