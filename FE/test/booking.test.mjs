@@ -43,6 +43,9 @@ test("booking flow in React", async t => {
   let conflict = true;
   let submitted;
   let order;
+  let action;
+  let queueReads = 0;
+  let decisions = [];
   const respond = (data, status = 200) => new Response(JSON.stringify(data), { status });
   globalThis.fetch = async (url, init) => {
     switch (url) {
@@ -52,6 +55,25 @@ test("booking flow in React", async t => {
       case "/api/show-times/1/seats": return respond(show);
       case "/api/orders/active": return respond({ order: order ?? null });
       case "/api/orders/19": return respond(order);
+      case "/api/orders/19/payment":
+      case "/api/orders/19/void":
+        action = { url, method: init.method, csrf: init.headers["X-CSRF-Protection"], body: JSON.parse(init.body) };
+        order.state = url.endsWith("/void") ? "VOID" : "REVIEW";
+        if (order.state === "REVIEW") order.sentAt = show.serverTime;
+        return respond(order);
+      case "/api/admin/payments?state=WAIT": {
+        queueReads++;
+        const payments = ["19", "20"].filter(id => !decisions.some(d => d.id === id)).map(orderId =>
+          ({ ...order, orderId, amount: order.total, sentAt: show.serverTime, dueAt: "2027-01-16T09:00:00Z" }));
+        return respond({ payments, serverTime: "2027-01-16T09:10:00Z" });
+      }
+      case "/api/admin/orders/19/payment-check":
+      case "/api/admin/orders/20/payment-check": {
+        const id = url.split("/")[4];
+        const body = JSON.parse(init.body);
+        decisions.push({ id, body, csrf: init.headers["X-CSRF-Protection"] });
+        return respond({ orderId: id, state: body.approve ? "PAID" : "REJECTED" });
+      }
       case "/api/orders": {
         submitted = { body: JSON.parse(init.body), csrf: init.headers["X-CSRF-Protection"] };
         if (conflict) {
@@ -124,7 +146,7 @@ test("booking flow in React", async t => {
   });
   await t.test("the countdown rechecks expiry on the server and offers a return to the map", async () => {
     order.serverTime = "2027-01-15T09:14:59.900Z";
-    await click(".receipt-body button");
+    await click(".refresh-order");
     assert.equal(el(".hold-time").textContent, "00:01");
     order.state = "EXPIRED";
     order.serverTime = order.holdUntil;
@@ -132,6 +154,64 @@ test("booking flow in React", async t => {
     assert.match(el(".receipt h1").textContent, /Đã hết hạn/);
     assert.equal(el(".receipt header a").pathname, "/show-times/1/seats");
     assert.equal(document.querySelector(".hold-time"), null);
+    assert.equal(document.querySelector(".demo-payment"), null);
+  });
+  await t.test("cancel requires confirmation, releases the order and removes its QR", async () => {
+    order.state = "HELD";
+    order.serverTime = show.serverTime;
+    await click(".refresh-order");
+    assert.match(el(".qr-info svg title").textContent, /19/);
+    await click(".demo-payment .button-outline");
+    assert.equal(action, undefined);
+    await click(".void-confirm .button-outline");
+    assert.equal(action, undefined);
+    await click(".demo-payment .button-outline");
+    await click(".danger-button");
+    assert.deepEqual(action, { url: "/api/orders/19/void", method: "POST", csrf: "1", body: {} });
+    assert.match(el(".receipt h1").textContent, /Đã hủy/);
+    assert.equal(document.querySelector(".demo-payment"), null);
+  });
+  await t.test("reporting shows REVIEW until a server decision", async () => {
+    order.state = "HELD";
+    await click(".refresh-order");
+    await click(".demo-payment .booking-primary");
+    assert.deepEqual(action, { url: "/api/orders/19/payment", method: "POST", csrf: "1", body: {} });
+    assert.match(el(".receipt h1").textContent, /Chờ duyệt/);
+    assert.equal(document.querySelector(".demo-payment, .hold-time"), null);
+    order.state = "PAID";
+    await click(".refresh-order");
+    assert.match(el(".receipt h1").textContent, /Đã thanh toán/);
+  });
+  await t.test("only admins can access the queue, confirm decisions with notes and refresh", async () => {
+    assert.equal(document.querySelector('a[href="/admin/payments"]'), null);
+    await act(async () => {
+      window.history.pushState({}, "", "/admin/payments");
+      window.dispatchEvent(new window.PopStateEvent("popstate"));
+    });
+    assert.match(el("main").textContent, /không có quyền/);
+    assert.equal(queueReads, 0);
+    user.role = "ADMIN";
+    await act(async () => window.dispatchEvent(new window.Event("focus")));
+    assert.equal(document.querySelectorAll(".review-card").length, 2);
+    assert.match(el(".overdue").textContent, /24 giờ/);
+    assert.match(el(".review-details").textContent, /A2/);
+    await act(async () => {
+      const note = el("#note-19");
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set.call(note, " Đã kiểm tra ");
+      note.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    await click(".review-card .booking-primary");
+    assert.equal(decisions.length, 0);
+    await click(".review-confirm .booking-primary");
+    assert.equal(document.querySelectorAll(".review-card").length, 1);
+    await click(".review-card .button-outline");
+    await click(".review-confirm .danger-button");
+    assert.deepEqual(decisions, [
+      { id: "19", body: { approve: true, note: "Đã kiểm tra" }, csrf: "1" },
+      { id: "20", body: { approve: false, note: "" }, csrf: "1" },
+    ]);
+    assert.match(el(".review-empty").textContent, /Không có/);
+    assert.equal(queueReads, 3);
   });
   await t.test("reject unknown states and unsafe return links", async () => {
     seats[2].state = "OTHER";
