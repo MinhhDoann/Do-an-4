@@ -6,6 +6,7 @@ import SignUpPage from "./pages/SignUpPage";
 import ShowPage from "./pages/ShowPage";
 import SeatPage from "./pages/SeatPage";
 import OrderPage from "./pages/OrderPage";
+import ReviewPage from "./pages/admin/ReviewPage";
 import { AuthProvider } from "./auth/AuthContext";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router";
 import { useEffect } from "react";
@@ -17,6 +18,7 @@ function PageNavigation() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     const title = pathname === "/login" ? "Đăng nhập" : pathname === "/sign-up" ? "Đăng ký"
+      : pathname === "/admin/payments" ? "Duyệt thanh toán"
       : pathname.startsWith("/orders/") ? "Đơn của bạn" : pathname.endsWith("/seats") ? "Chọn ghế"
       : pathname.startsWith("/show-times/") ? "Chi tiết suất diễn" : "Âm nhạc tại Đà Lạt";
     document.title = `${title} · Lululola`;
@@ -44,6 +46,7 @@ function AppContent() {
         <Route path="/show-times/:id" element={<ShowPage />} />
         <Route path="/show-times/:id/seats" element={<SeatPage />} />
         <Route path="/orders/:id" element={<OrderPage />} />
+        <Route path="/admin/payments" element={<ReviewPage />} />
         <Route path="*" element={<main id="main" className="container section"><h1>Không tìm thấy trang.</h1><Link to="/">Về trang chủ</Link></main>} />
       </Routes>
       <Footer />

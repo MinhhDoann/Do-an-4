@@ -25,18 +25,34 @@ function Selection({ id }: { id: string }) {
   const [ids, setIds] = useState<string[]>(() => Array.isArray(location.state?.seatIds) ? location.state.seatIds : []);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [activeId, setActiveId] = useState("");
+  const [active, setActive] = useState<{ userId: string; orderId: string; expiresAt?: number }>();
   const userId = auth.user?.id;
+  const activeId = active && active.userId === userId ? active.orderId : "";
 
   useEffect(() => {
-    setActiveId("");
-    if (!userId || !received) return;
+    if (!userId || !received) { setActive(undefined); return; }
     const controller = new AbortController();
     getActiveOrder(controller.signal).then(order => {
-      if (!controller.signal.aborted) setActiveId(order?.orderId ?? "");
-    }).catch(() => { /* NewOrder independently checks for an active order. */ });
+      if (controller.signal.aborted) return;
+      setActive(order ? {
+        userId, orderId: order.orderId,
+        expiresAt: order.state === "HELD" ? Date.now() + Date.parse(order.holdUntil) - Date.parse(order.serverTime) : undefined,
+      } : undefined);
+    }).catch(() => {
+      // Do not keep retrying an old deadline if the active order cannot be read.
+      if (!controller.signal.aborted) setActive(undefined);
+    });
     return () => controller.abort();
   }, [userId, received]);
+
+  // Even a tab left open on the map can recover when a hold is released.
+  useEffect(() => {
+    if (!plan || loading || submitting) return;
+    if (!activeId && !plan.seats.some(s => s.state === "HELD" || s.state === "REVIEW")) return;
+    const delay = activeId && active?.expiresAt ? active.expiresAt - Date.now() : 60_000;
+    const timer = window.setTimeout(reload, Math.max(1000, Math.min(60_000, delay)));
+    return () => window.clearTimeout(timer);
+  }, [activeId, active, plan, loading, submitting, reload]);
 
   useEffect(() => {
     if (!plan) return;

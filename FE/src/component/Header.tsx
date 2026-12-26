@@ -24,6 +24,10 @@ export default function Header() {
       <Link to="/#faq" onClick={() => setMenuOpen(false)}>
         Hỏi đáp
       </Link>
+      {auth.user?.role === "ADMIN" && <Link className="review-link" to="/admin/payments"
+        onClick={() => setMenuOpen(false)} aria-current={pathname === "/admin/payments" ? "page" : undefined}>
+        Duyệt thanh toán
+      </Link>}
     </>
   );
 

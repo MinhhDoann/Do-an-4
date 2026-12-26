@@ -88,6 +88,44 @@
 .receipt li { padding-block: 5px; }
 .receipt h3 { margin: 24px 0 6px; }
 .receipt .button { margin-top: 22px; width: 100%; }
+.demo-payment, .review-confirm, .void-confirm {
+  padding: 18px; border-radius: 14px; background: var(--paper); margin-top: 20px;
+}
+.qr-info { display: flex; gap: 20px; align-items: center; }
+.qr-info svg { background: #fff; border-radius: 8px; }
+.qr-info p, .review-page p, .review-page label { font-size: 14px; }
+.qr-info h3 { margin: 6px 0; }
+.payment-actions { display: flex; gap: 12px; margin-top: 16px; }
+.payment-actions .button { width: auto; margin: 0; flex: 1; }
+.danger-button { background: #963d2f; color: white; }
+.void-confirm { background: #fff0e8; }
+.review-page { max-width: 1040px; }
+.desktop-nav:has(.review-link) { margin-left: 0; gap: clamp(12px, 1.6vw, 24px); }
+.desktop-nav .review-link { color: var(--green); font-weight: 700; }
+.desktop-nav .review-link[aria-current] { color: var(--orange); }
+.review-card, .review-empty {
+  background: #fff; border-radius: 16px; padding: clamp(18px, 3vw, 32px);
+  margin-top: 20px; border: 1px solid var(--line); box-shadow: 0 6px 20px #163f3608;
+}
+.review-empty { text-align: center; padding-block: 64px; color: var(--muted); }
+.review-card header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.review-card header strong { font-size: 24px; color: var(--green); }
+.review-details { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 18px;
+  background: var(--paper); padding: 20px; border-radius: 12px; margin: 20px 0; }
+.review-details h3 { margin-bottom: 6px; }
+.review-details .overdue { color: #983e2b; font-weight: 700; }
+.review-card label { display: block; font-weight: 600; margin-bottom: 8px; }
+.review-card textarea { width: 100%; font: inherit; color: inherit; resize: vertical;
+  padding: 10px 14px; border: 1px solid #cad6ce; border-radius: 8px; }
+.review-card .payment-actions { max-width: 440px; margin-left: auto; }
+@media (max-width: 800px) {
+  .review-details { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .qr-info, .payment-actions { flex-direction: column; }
+  .qr-info { text-align: center; }
+  .payment-actions .button { width: 100%; }
+}
 @media (max-width: 920px) {
   .booking-grid { grid-template-columns: 1fr; }
   .show-detail { grid-template-columns: 1fr 1.2fr; gap: 24px; }
