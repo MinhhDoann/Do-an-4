@@ -564,7 +564,7 @@ Chỉ mục đáng chú ý:
   Login/sign-up giới hạn chung 20 yêu cầu/IP/15 phút trong bộ nhớ.
 - Middleware auth/admin đọc lại Enabled/Role từ DB, chặn USER và user bị tắt.
   Middleware admin đã thử với endpoint chỉ có trong test; API nghiệp vụ
-  admin vẫn chờ bước 6/10, không có endpoint giả được đưa vào server thật.
+  duyệt thanh toán dùng middleware này từ bước 6.
 - FE có /login, /sign-up, quản lý tài khoản qua AuthContext, khôi phục phiên
   bằng /auth/me lúc tải lại/focus; Header hiển thị tài khoản/đăng xuất.
 - 12 kiểm thử BE qua HTTP + MySQL thật và 8 kiểm thử lớp API FE đạt;
@@ -591,40 +591,53 @@ Chi tiết suất, chọn ghế và tạo đơn — kiểm tra ngày 31/12/2026
 - GET /api/orders/:id chỉ trả đơn của chính người mua. GET /api/orders/active
   tìm lại đơn hoạt động của tài khoản. Trang đơn đếm ngược theo giờ server
   và đọc lại khi hết hạn. GET tính trạng thái hết hạn, NewOrder dọn các
-  lượt giữ quá hạn khi tạo đơn mới. Chưa có tác vụ dọn định kỳ.
+  lượt giữ quá hạn khi tạo đơn mới. Bước 7 đã bổ sung tác vụ dọn định kỳ.
 - Đã thử hai phiên tranh cùng một ghế trên MySQL riêng, kết quả 201 và
   409. Đã thử chặn truy cập đơn người khác và giữ nguyên giá đã chốt.
 - MySQL phát triển có hai suất minh họa 16 và 17/01/2027 dùng chung 48 ghế,
   mỗi suất có 3 vùng giá và một ghế khóa. Không tạo tài khoản minh họa.
   Xem FE/HUONG_DAN.txt để chạy thử và FE/KIEM_TRA.txt để xem kết quả.
 
+Thanh toán minh họa, duyệt và dọn đơn — kiểm tra ngày 31/12/2026
+- POST /api/orders/:id/payment và POST /api/orders/:id/void dùng JSON {},
+  cookie phiên và kiểm tra CSRF. BE lấy người mua từ phiên. SendPayment
+  ghi một thanh toán WAIT và chuyển đơn sang REVIEW. VoidOrder chỉ cho
+  chủ đơn đóng đơn HELD. Cả hai API trả lại thông tin đơn sau thao tác.
+- /admin/payments dành cho ADMIN. GET /api/admin/payments?state=WAIT
+  trả thông tin mua, ghế, tiền, thời điểm báo và mốc xử lý sau 24 giờ.
+  Yêu cầu cũ xếp trước. Quá mốc chỉ hiện cảnh báo.
+- POST /api/admin/orders/:id/payment-check nhận approve kiểu boolean và
+  note tùy chọn tối đa 500 ký tự. CheckPayment lấy adminId từ phiên,
+  ghi người duyệt, thời gian và ghi chú. Duyệt chuyển đơn sang PAID,
+  ghế SOLD, mail WAIT. Từ chối chuyển đơn sang REJECTED và trả lại ghế.
+  Màn hình khách tự đọc lại đơn REVIEW sau mỗi 30 giây.
+- BE chạy ExpireOrders khi bắt đầu lắng nghe rồi đợi 60 giây sau mỗi
+  lượt để chạy tiếp. Tác vụ chỉ dọn HELD hết hạn và bảo toàn OrderSeats.
+  Khi còn ghế HELD hoặc REVIEW, sơ đồ đang mở tự tải lại sau khoảng một phút.
+- Đã kiểm thử các vai trò và quyết định trên MySQL tạm. Máy phát triển
+  chưa có ADMIN hoạt động. Không đổi quyền người dùng khi cài procedure.
+
 12.2. Đã có xử lý ở SQL nhưng chưa có luồng FE–BE hoàn chỉnh
-- Báo đã thanh toán.
-- Admin duyệt/từ chối.
-- Hủy đơn đang giữ.
 - Khóa/mở ghế.
-- Dọn đơn hết hạn.
 - Lưu kết quả gửi mail.
 
 12.3. Cần triển khai tiếp
 - Kiểm tra trực quan đăng ký/đăng nhập, tải lại phiên và giao diện mobile.
-- API hủy đơn đang giữ có kiểm tra quyền sở hữu.
-- Trang QR demo và nút báo đã thanh toán.
-- API/màn hình admin duyệt thanh toán, quản lý dữ liệu.
-- Job định kỳ gọi ExpireOrders.
+- Màn hình lịch sử đơn và API quản trị chương trình, suất, sơ đồ và giá.
 - Dịch vụ gửi email và job gọi SetMail sau kết quả gửi.
 - Kiểm tra giao diện với suất diễn thật và thay đổi dữ liệu trong DB.
 - Quy tắc phân loại chương trình vì SQL hiện chưa có cột thể loại.
 - Kiểm thử xuyên suốt FE–BE–MySQL.
 Các chức năng ở 12.3 là kế hoạch, không phải API đã tồn tại.
 
-13. NỘI DUNG EMAIL VÀ QR DỰ KIẾN
+13. QR MINH HỌA VÀ EMAIL DỰ KIẾN
 ==================================
 QR:
 - Chỉ hiển thị ở bước thanh toán demo của đơn còn hợp lệ.
 - Kèm mã đơn, số tiền, hạn giữ ghế và hướng dẫn nhấn đã thanh toán.
 - Không tự đổi PAID sau khi hiển thị/quét QR.
-- Schema hiện không lưu ảnh QR; Backend/FE sẽ cung cấp ảnh/cấu hình demo.
+- FE dùng qrcode.react tạo SVG tại máy từ mã đơn và số tiền VND.
+  Không có dữ liệu ngân hàng hoặc thông tin cá nhân trong mã.
 
 Email xác nhận/biên nhận:
 - Gửi đến Orders.Email; dùng Orders.BuyerName và Orders.Phone khi cần.
@@ -704,10 +717,7 @@ Lưu ý:
 
 16. THỨ TỰ PHÁT TRIỂN TIẾP THEO ĐỀ XUẤT
 ==========================================
-Đã triển khai bước 1–4. Cần kiểm tra trực quan ở trình duyệt thật.
-5) Thêm QR demo vào trang đơn, hủy đơn và báo đã thanh toán.
-6) Làm admin duyệt qua CheckPayment.
-7) Dọn các đơn hết hạn theo lịch.
+Đã triển khai bước 1–7. Cần kiểm tra trực quan ở trình duyệt thật.
 8) Gửi email và theo dõi gửi lỗi.
 9) Hiển thị lịch sử đơn của khách.
 10) Quản trị chương trình, suất, sơ đồ và giá.

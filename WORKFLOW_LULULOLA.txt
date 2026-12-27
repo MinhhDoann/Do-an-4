@@ -41,9 +41,10 @@ Phân công:
 [ĐÃ CÓ 11/12] Bốn API auth, bcrypt, cookie HttpOnly, middleware auth/admin.
 [ĐÃ CÓ 11/12] Trang đăng ký/đăng nhập, React Router và khôi phục phiên.
 [ĐÃ CÓ] Chi tiết suất, sơ đồ SVG, tạo và xem đơn giữ ghế 15 phút.
-[CHƯA CÓ] QR, hủy đơn, thanh toán, quản trị, job dọn đơn và email.
+[ĐÃ CÓ] QR minh họa, hủy, báo thanh toán, admin duyệt và dọn đơn hết hạn.
+[CHƯA CÓ] Gửi email, lịch sử đơn của khách và quản trị dữ liệu chương trình.
 
-Các API ở bước 5 trở đi là kế hoạch, trừ API xem đơn đã làm ở bước 4.
+Các API ở bước 8 trở đi là kế hoạch.
 
 3. CẤU TRÚC FILE NÊN DÙNG KHI PHÁT TRIỂN
 ========================================
@@ -180,7 +181,7 @@ Xong khi:
 [x] Đăng ký xong có hash thật, đăng nhập được (HTTP + MySQL thật).
 [x] Tài khoản tắt bị từ chối; phiên đang dùng cũng bị thu hồi.
 [x] Middleware admin chặn USER; xác nhận trên endpoint riêng của test.
-    Chưa có API nghiệp vụ admin ở server thật (thuộc bước 6/10).
+    Bước 6 sử dụng middleware này cho API duyệt thanh toán.
 [x] FE nhận mã lỗi/thông báo email trùng, sai đăng nhập và hiển thị ở form.
 [x] Logout làm phiên cũ mất hiệu lực, kể cả gửi lại cookie cũ.
 [ ] Thao tác và kiểm tra trực quan toàn bộ luồng trên trình duyệt.
@@ -276,12 +277,12 @@ Kiểm tra bước 3–4 ngày 31/12/2026
 - FE đạt npm test và npm run build. Đã thử đăng nhập quay về ghế đã chọn,
   tải lại sau tranh chấp, xác nhận đơn, tự kiểm tra lại khi hết hạn.
 - GET chỉ tính trạng thái có hiệu lực. NewOrder gọi ClearHolds trong
-  giao dịch tạo đơn. Job dọn định kỳ vẫn thuộc bước 7.
+  giao dịch tạo đơn. Bước 7 bổ sung dọn định kỳ.
 - Hướng dẫn chạy hai suất minh họa cho ngày báo cáo ở FE/HUONG_DAN.txt.
 
 BƯỚC 5 — QR DEMO, HỦY ĐƠN VÀ BÁO ĐÃ THANH TOÁN
 Mục tiêu: khách hoàn thành thao tác trong hạn giữ.
-API đề xuất:
+API đã triển khai:
 - GET /api/orders/:id (đã xây ở bước 4)
 - POST /api/orders/:id/payment
 - POST /api/orders/:id/void
@@ -289,7 +290,7 @@ BE:
 - Kiểm tra phiên và chủ đơn.
 - payment gọi SendPayment(userId, orderId).
 - void gọi VoidOrder(userId, orderId).
-- Cung cấp QR demo từ cấu hình/ảnh đã thống nhất, không có ngân hàng thật.
+- FE tạo mã QR minh họa cục bộ từ mã đơn và tổng tiền do BE trả về.
 - Thời gian và trạng thái do server quyết định.
 FE:
 - Tạo OrderPage.tsx, component/HoldTimer.tsx.
@@ -300,15 +301,15 @@ FE:
   Không tự nhả ghế hoặc ghi EXPIRED chỉ từ đồng hồ FE.
 - Có nút hủy chỉ khi trạng thái cho phép.
 Xong khi:
-[ ] Báo đúng hạn chuyển đơn/ghế REVIEW và Payments WAIT.
-[ ] Báo quá hạn bị chặn.
-[ ] Nhấn lại không tạo thêm Payments.
-[ ] Hủy đơn HELD trả ghế và kết thúc đơn.
-[ ] REVIEW không tự hủy sau mốc 15 phút.
+[x] Báo đúng hạn chuyển đơn/ghế REVIEW và Payments WAIT.
+[x] Báo quá hạn bị chặn.
+[x] Nhấn lại không tạo thêm Payments.
+[x] Hủy đơn HELD trả ghế và kết thúc đơn.
+[x] REVIEW không tự hủy sau mốc 15 phút.
 
 BƯỚC 6 — ADMIN DUYỆT THANH TOÁN
 Mục tiêu: admin chấp nhận/từ chối và lưu dấu kiểm tra.
-API đề xuất:
+API đã triển khai:
 - GET /api/admin/payments?state=WAIT
 - POST /api/admin/orders/:id/payment-check
   Input: approve (boolean), note.
@@ -322,16 +323,16 @@ FE:
 - Hiển thị danh sách chờ, chi tiết ghế và thông tin người mua.
 - Có thao tác chấp nhận hoặc từ chối, ghi chú và tải lại danh sách.
 Xong khi:
-[ ] Chấp nhận: Orders PAID, Payments OK, ShowSeats SOLD, MailState WAIT.
-[ ] Từ chối: Orders REJECTED, Payments NO, ghế AVAILABLE.
-[ ] CheckBy/CheckAt lưu đúng admin/thời gian.
-[ ] Mốc 24 giờ chỉ nhắc việc; không tự nhả ghế REVIEW.
-[ ] User thường và request không đăng nhập bị chặn.
+[x] Chấp nhận: Orders PAID, Payments OK, ShowSeats SOLD, MailState WAIT.
+[x] Từ chối: Orders REJECTED, Payments NO, ghế AVAILABLE.
+[x] CheckBy/CheckAt lưu đúng admin/thời gian.
+[x] Mốc 24 giờ chỉ nhắc việc; không tự nhả ghế REVIEW.
+[x] User thường và request không đăng nhập bị chặn.
 
 BƯỚC 7 — DỌN ĐƠN HẾT HẠN
 Mục tiêu: ghế HELD hết hạn được trả lại dù không ai mở trang.
 BE:
-- Tạo jobs/hold.job.ts, gọi ExpireOrders định kỳ, ví dụ mỗi phút.
+- Tạo jobs/hold.job.ts, gọi ExpireOrders định kỳ, sau mỗi lượt 60 giây.
 - Chốt một nơi chạy job và xử lý lỗi; không tạo vòng chạy chồng nhau.
 - Không gọi ClearHolds trực tiếp từ API công khai.
 - Khi đọc đơn/ghế, trả trạng thái phù hợp với thời gian server,
@@ -340,10 +341,24 @@ FE:
 - Làm mới đơn/ghế khi tải trang, sau thao tác hoặc khi hạn kết thúc.
 - Thông báo hết hạn và cho khách đặt lại.
 Xong khi:
-[ ] Không mở FE, đơn HELD quá hạn vẫn được dọn.
-[ ] Ghế được khách khác đặt lại, lịch sử OrderSeats cũ còn nguyên.
-[ ] REVIEW và PAID không bị job này thay đổi.
-[ ] Job lỗi không làm BE ngừng phục vụ các API khác.
+[x] Không mở FE, đơn HELD quá hạn vẫn được dọn.
+[x] Ghế được khách khác đặt lại, lịch sử OrderSeats cũ còn nguyên.
+[x] REVIEW và PAID không bị job này thay đổi.
+[x] Job lỗi không làm BE ngừng phục vụ các API khác.
+
+Kiểm tra bước 5–7 ngày 31/12/2026
+- Trong BE, npm run db:booking bổ sung các procedure còn thiếu từ SQL.
+  Máy phát triển đã có ClearHolds, NewOrder, SendPayment, VoidOrder,
+  CheckPayment và ExpireOrders. Không tạo tài khoản hay cấp quyền mới.
+- npm run typecheck đạt. Chạy lệnh sau trong BE với MySQL cục bộ
+  node --env-file=.env --test test/booking.test.ts test/hold-job.test.ts
+  Đạt 8/8, gồm kiểm thử HTTP trên schema thử riêng và kiểm thử tác vụ.
+  Đã thử gửi lặp, chặn sai chủ đơn và sai quyền, CSRF, xác nhận hoặc
+  từ chối, giữ nguyên đơn REVIEW quá 24 giờ và đặt lại ghế đã hết hạn.
+- Tác vụ khởi chạy khi API lắng nghe thành công, chờ từng lượt kết thúc
+  rồi đặt lịch sau 60 giây. Nếu lỗi thì ghi thông báo chung và thử lại.
+- FE đạt npm run build và npm test (18/18). Xem FE/KIEM_TRA.txt về
+  giới hạn kiểm tra bằng jsdom. Kịch bản trình bày ở FE/HUONG_DAN.txt.
 
 BƯỚC 8 — GỬI EMAIL XÁC NHẬN/BIÊN NHẬN
 Mục tiêu: gửi sau khi PAID và theo dõi lỗi.
@@ -476,7 +491,7 @@ MySQL Server cần đang chạy; không bắt buộc mở cửa sổ Workbench.
 
 Terminal BE, tại DoAn4/BE:
   npm run db:check
-  npm run db:booking       (bổ sung ClearHolds và NewOrder còn thiếu)
+  npm run db:booking       (bổ sung các procedure còn thiếu cho bước 3–7)
   npm run db:demo-shows    (tùy chọn, không tạo tài khoản)
   npm run dev
 
@@ -498,14 +513,14 @@ Không đưa BE/.env vào Git hoặc gửi mật khẩu qua chat.
 [x] 02. Code đăng ký/đăng nhập/quyền và kiểm thử API (còn kiểm tra UI)
 [x] 03. Chi tiết suất và ghế SVG
 [x] 04. Tạo đơn/giữ ghế
-[ ] 05. QR/báo thanh toán/hủy đơn
-[ ] 06. Admin duyệt thanh toán
-[ ] 07. Job dọn đơn hết hạn
+[x] 05. QR/báo thanh toán/hủy đơn
+[x] 06. Admin duyệt thanh toán
+[x] 07. Job dọn đơn hết hạn
 [ ] 08. Gửi email và xử lý gửi lỗi
 [ ] 09. Lịch sử đơn
 [ ] 10. Quản trị chương trình/suất/sơ đồ/giá
 [ ] 11. Kiểm thử toàn bộ
 
-BƯỚC TIẾP THEO — Bước 5, QR demo, hủy đơn và báo thanh toán.
-Kiểm tra các procedure VoidOrder và SendPayment trên MySQL trước khi nối API.
-Kiểm tra trực quan các bước 1–4 khi truy cập được trình duyệt.
+BƯỚC TIẾP THEO — Bước 8, gửi email xác nhận cho đơn PAID và xử lý gửi lỗi.
+Kiểm tra SetMail và cấu hình dịch vụ gửi trước khi triển khai.
+Kiểm tra trực quan các bước 1–7 khi truy cập được trình duyệt.
