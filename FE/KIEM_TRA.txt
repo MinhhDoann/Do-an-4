@@ -1,5 +1,17 @@
 KIỂM TRA FRONTEND LULULOLA — CẬP NHẬT 31/12/2026
 
+Bước 5–7 (31/12)
+- npm test đạt 18/18 theo Node Test Runner, gồm cả nhóm cha. Build đạt.
+- React và jsdom dùng API giả lập để thử QR, xác nhận hủy, ẩn QR khi
+  hết hạn, chuyển sang chờ duyệt và cập nhật trạng thái từ máy chủ.
+  Đã thử chặn USER vào hàng chờ, hiện cảnh báo quá 24 giờ, xác nhận
+  duyệt hoặc từ chối kèm ghi chú, tải lại danh sách sau quyết định.
+- Qua Vite, /orders/1 và /admin/payments trả trang SPA với HTTP 200.
+  Khi không có phiên, API báo thanh toán, hủy, xem hàng chờ và duyệt
+  đều trả 401. Không thay đổi đơn thật để thực hiện phép thử này.
+- Công cụ trình duyệt chưa kết nối được. Cần xem bố cục máy tính và
+  điện thoại, quét QR và thử hai phiên khách và admin trên trình duyệt.
+
 Bước 3 và 4 (31/12)
 - npm test đạt 15/15 theo Node Test Runner, gồm cả nhóm cha.
 - React + jsdom với API giả lập đã thử mở chi tiết, chọn tối đa 6 ghế,

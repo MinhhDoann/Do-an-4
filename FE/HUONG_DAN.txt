@@ -1,4 +1,4 @@
-LULULOLA — TRANG CHỦ, TÀI KHOẢN VÀ ĐẶT GHẾ — 31/12/2026
+LULULOLA — ĐẶT GHẾ VÀ DUYỆT THANH TOÁN MINH HỌA — 31/12/2026
 
 Công nghệ: React + Vite, TypeScript, React Router, CSS thuần.
 Đã chạy thử bằng Node.js 24.13.0; dùng Node.js 24 để chạy cả BE.
@@ -23,13 +23,13 @@ Chạy BE bằng npm run dev trong thư mục BE để có API và MySQL thật.
 Bản dựng nằm trong dist. Không mở index.html bằng cách nhấp đúp; hãy dùng
 máy chủ Vite hoặc đưa bản dist lên máy chủ web.
 Khi triển khai cần phục vụ /api cùng nguồn qua reverse proxy và fallback
-SPA cho /login, /sign-up, /show-times/:id, /show-times/:id/seats và
-/orders/:id. Dùng npm run dev để thử tích hợp qua proxy /api của Vite.
+SPA cho /login, /sign-up, /show-times/:id, /show-times/:id/seats,
+/orders/:id và /admin/payments. Dùng npm run dev để thử tích hợp qua proxy /api của Vite.
 
 THỬ ĐẶT GHẾ CHO BUỔI BÁO CÁO 09/01/2027
 1. Máy hiện tại đã có hai suất. Khi cài trên máy khác có đủ 12 bảng,
-   chạy npm run db:booking trong BE để bổ sung ClearHolds và NewOrder
-   nếu thiếu. Chạy npm run db:demo-shows nếu cần dữ liệu minh họa.
+   chạy npm run db:booking trong BE để bổ sung các thủ tục còn thiếu
+   cho bước 3–7. Chạy npm run db:demo-shows nếu cần dữ liệu minh họa.
    Lệnh bỏ qua sân khấu minh họa đã tồn tại và không tạo tài khoản.
 2. Mở lịch diễn, chọn “Hẹn nhau giữa đồi thông” (17:30 ngày 16/01/2027)
    hoặc “Đêm nghe phố lên đèn” (19:00 ngày 17/01/2027). Mỗi suất có
@@ -42,6 +42,24 @@ THỬ ĐẶT GHẾ CHO BUỔI BÁO CÁO 09/01/2027
    và đồng hồ đếm ngược. Tải lại trang để đối chiếu hạn giữ. Mở sơ đồ
    khi đã đăng nhập để tìm lại đơn đang hoạt động. Mỗi người chỉ có
    một đơn đang giữ hoặc chờ duyệt. Hết hạn có thể chọn lại ghế.
+6. Để thử hủy, bấm Hủy đơn rồi Xác nhận hủy. Sơ đồ trả lại các ghế.
+   Để thử hết hạn, tạo đơn khác và không thao tác trong 15 phút.
+   Chỉ cần BE và MySQL hoạt động, không cần mở trình duyệt.
+7. Để thử duyệt, cần có một phiên ADMIN riêng trước khi gửi yêu cầu.
+   QR chỉ chứa văn bản minh họa gồm mã đơn và số tiền. Không chuyển tiền.
+   Bấm Tôi đã thanh toán khi đơn còn hạn. Đơn sang Chờ duyệt, khách
+   không thể hủy và ghế tiếp tục được giữ cho đến khi admin quyết định.
+8. Mở cửa sổ riêng với tài khoản ADMIN đã được cấp quyền. Chọn Duyệt
+   thanh toán hoặc mở /admin/payments. Bấm Làm mới nếu trang đã mở
+   trước đó. Đối chiếu mã đơn, số tiền và ghế. Nhập ghi chú nếu cần,
+   chọn Chấp nhận hoặc Từ chối rồi xác nhận. Mốc 24 giờ chỉ để nhắc việc.
+9. Quay lại trang đơn. Bấm Cập nhật trạng thái hoặc đợi khoảng 30 giây.
+   Đơn được duyệt sẽ hiện Đã thanh toán và ghế đã bán. Nếu bị từ chối,
+   khách có thể chọn lại ghế. Chưa gửi email ở bước này.
+
+Chương trình không tạo sẵn tài khoản quản trị hoặc đổi quyền người dùng.
+Nếu chưa có ADMIN, hãy thử hủy hoặc hết hạn trước. Đơn đã gửi chờ duyệt
+sẽ chặn đơn mới của cùng người mua cho đến khi được xử lý.
 
 CÁC TỆP CHÍNH
 src/App.tsx                Routing và bố cục chung.
@@ -53,7 +71,8 @@ src/auth/AuthContext.tsx    Tài khoản, khôi phục phiên và đăng xuất.
 src/pages/ShowPage.tsx     Chi tiết suất và mốc ngừng nhận đơn.
 src/pages/SeatPage.tsx     Chọn ghế, tạm tính và gửi thông tin người mua.
 src/component/SeatMap.tsx  Sơ đồ SVG theo tọa độ và trạng thái từng suất.
-src/pages/OrderPage.tsx    Đơn của tài khoản hiện tại và thời gian còn lại.
+src/pages/OrderPage.tsx    QR, hạn giữ, hủy, báo thanh toán và kết quả.
+src/pages/admin/ReviewPage.tsx  Danh sách chờ và xác nhận quyết định.
 src/api/                   API tài khoản, suất diễn, sơ đồ ghế và đơn.
 src/types.ts               Kiểu dữ liệu; ID/giá giữ dạng chuỗi.
 src/data/shows.ts          Nội dung hỏi đáp; không còn danh sách suất mẫu.
@@ -83,15 +102,15 @@ PHẠM VI
 Đây là đồ án, không phải website chính thức của Lululola.
 Lịch diễn lấy từ GET /api/shows và MySQL, không chèn dữ liệu mẫu khi lỗi.
 Ảnh dự phòng, logo chữ và biểu tượng cây thông vẫn là minh họa.
-Đã có API tạo và xem đơn giữ ghế. QR, thanh toán, hủy và quản trị còn chờ.
+Thanh toán là mô phỏng và cần admin duyệt thủ công. Không kết nối ngân hàng.
 Phiên hết hạn sau 8 giờ hoặc khi restart BE; đăng xuất thu hồi phiên ở BE.
 Ngày API là UTC, hiển thị và lọc theo Asia/Ho_Chi_Minh.
 
 KIỂM TRA
-npm test kiểm tra API tài khoản và luồng chọn ghế React với jsdom.
+npm test kiểm tra tài khoản, đặt ghế, báo thanh toán và duyệt với jsdom.
 npm run build kiểm tra TypeScript và tạo bản dựng.
 Chi tiết hợp đồng và cách thử toàn luồng: ../BE/HUONG_DAN_AUTH.txt.
-Kiểm tra trực quan bước 2–4 còn chờ công cụ trình duyệt truy cập được.
+Kiểm tra trực quan còn chờ công cụ trình duyệt truy cập được.
 
 NGUỒN TÀI NGUYÊN
 Ảnh minh họa tải từ Unsplash; liên kết gốc và giấy phép nằm trong
