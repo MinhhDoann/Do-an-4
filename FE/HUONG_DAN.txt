@@ -57,7 +57,10 @@ THỬ ĐẶT GHẾ CHO BUỔI BÁO CÁO 09/01/2027
    Đơn được duyệt sẽ hiện Đã thanh toán và ghế đã bán. Nếu bị từ chối,
    khách có thể chọn lại ghế. Chưa gửi email ở bước này.
 
-Chương trình không tạo sẵn tài khoản quản trị hoặc đổi quyền người dùng.
+Trang đăng ký luôn tạo USER. Để cấp quyền ADMIN trên máy phát triển,
+đăng ký tài khoản rồi mở Terminal trong thư mục BE và chạy
+    npm run admin:grant -- email@example.com
+Thay email ví dụ bằng email vừa đăng ký. Xem BE/HUONG_DAN_AUTH.txt.
 Nếu chưa có ADMIN, hãy thử hủy hoặc hết hạn trước. Đơn đã gửi chờ duyệt
 sẽ chặn đơn mới của cùng người mua cho đến khi được xử lý.
 

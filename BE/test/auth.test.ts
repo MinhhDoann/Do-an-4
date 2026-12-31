@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import express from "express";
 import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
 import type { RowDataPacket } from "mysql2";
 import { db } from "../src/db.ts";
 import { authRoutes } from "../src/routes/auth.routes.ts";
@@ -21,7 +23,7 @@ test("authentication over HTTP and real MySQL (only temporary test users)", asyn
   const app = express();
   app.use(express.json({ limit: "16kb" }));
   app.use("/api/auth", authRoutes);
-  // Test-only protected endpoint: no admin business API is exposed by production.
+  // Check the real admin middleware without touching payment records.
   app.get("/admin-probe", requireAuth, requireAdmin, (req, res) => res.json({ user: req.authUser }));
   app.get("/limited", createAuthRateLimit(2), (_req, res) => res.json({ ok: true }));
   app.use(errorHandler);
@@ -117,17 +119,28 @@ test("authentication over HTTP and real MySQL (only temporary test users)", asyn
     assert.equal((await (await request("/api/auth/me", undefined, cookie)).json()).user.email, email);
   });
 
-  await t.test("USER cannot use admin middleware; promotion/demotion is read from DB", async () => {
+  function grantAdmin(target: string) {
+    const script = fileURLToPath(new URL("../src/grant-admin.ts", import.meta.url));
+    return spawnSync(process.execPath, [script, target], { encoding: "utf8", timeout: 10000 });
+  }
+
+  await t.test("only a matching active local account can be promoted by the CLI", async () => {
     assert.equal((await request("/admin-probe")).status, 401);
     assert.equal((await request("/admin-probe", undefined, cookie)).status, 403);
-    await db.execute("UPDATE Users SET Role = 'ADMIN' WHERE Email = ?", [email]);
+    assert.equal(grantAdmin("missing-" + email).status, 1);
+    assert.equal(grantAdmin(email.replace("auth", "áuth")).status, 1);
+    assert.equal((await request("/admin-probe", undefined, cookie)).status, 403);
+    assert.equal(grantAdmin(email.toUpperCase()).status, 0);
+    assert.equal(grantAdmin(email).status, 0);
     assert.equal((await request("/admin-probe", undefined, cookie)).status, 200);
+    assert.equal((await (await request("/api/auth/me", undefined, cookie)).json()).user.role, "ADMIN");
     await db.execute("UPDATE Users SET Role = 'USER' WHERE Email = ?", [email]);
     assert.equal((await request("/admin-probe", undefined, cookie)).status, 403);
   });
 
   await t.test("disabled accounts cannot log in and existing sessions are revoked", async () => {
     await db.execute("UPDATE Users SET Enabled = 0 WHERE Email = ?", [email]);
+    assert.equal(grantAdmin(email).status, 1);
     assert.equal((await request("/api/auth/login", { email, password })).status, 401);
     assert.equal((await request("/api/auth/me", undefined, cookie)).status, 401);
     await db.execute("UPDATE Users SET Enabled = 1 WHERE Email = ?", [email]);

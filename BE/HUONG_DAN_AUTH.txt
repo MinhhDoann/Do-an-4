@@ -7,7 +7,22 @@ BƯỚC 2 — TÀI KHOẢN VÀ QUYỀN LULULOLA — 11/12/2026
 - FE: npm install, npm run web (http://127.0.0.1:5173).
 - Vào /sign-up để tạo USER, sau đó /login. Đăng ký không tự đăng nhập.
 - Không chạy lại SQL tạo database, SeedDemo hoặc bật hash demo.
-- Chưa tạo tài khoản ADMIN lâu dài; middleware đã kiểm thử bằng user tạm.
+
+Cấp quyền quản trị trên máy phát triển
+- Đăng ký tài khoản ở /sign-up bằng email và mật khẩu do bạn chọn.
+  Nếu muốn thử cả hai vai trò, dùng hai tài khoản riêng cho khách và admin.
+- Người quản lý MySQL mở Terminal trong thư mục BE và thay email ví dụ
+  bằng đúng email đã đăng ký của người được phép duyệt thanh toán.
+
+    npm run admin:grant -- email@example.com
+
+- Lệnh dùng kết nối MySQL cục bộ trong BE/.env và cần quyền cập nhật
+  Users.Role. Lệnh chỉ đổi vai trò của tài khoản đang hoạt động, giữ
+  nguyên mật khẩu và đơn hàng. Chạy lại cùng email không tạo bản ghi mới.
+- Tải lại trang nếu đang đăng nhập, hoặc đăng nhập bằng tài khoản vừa
+  cấp quyền rồi mở /admin/payments. Các phiên đang mở của tài khoản này
+  cũng sẽ có quyền mới khi gửi yêu cầu tiếp theo.
+- Trang đăng ký công khai luôn tạo USER. Không đưa file .env lên GitHub.
 
 2. Hợp đồng API đã triển khai
 Mọi phản hồi auth có Cache-Control: no-store.
@@ -67,8 +82,8 @@ Lỗi chung: 400 INVALID_BODY (JSON hỏng), 413 INVALID_BODY (quá 16 KiB),
 - Store phiên và giới hạn đều trong bộ nhớ, tối đa 10.000 mục mỗi store.
   Restart BE đăng xuất mọi người/reset giới hạn; chỉ dùng một tiến trình BE.
   Trước khi triển khai nhiều máy cần chọn shared session/rate-limit store.
-- requireAuth và requireAdmin nằm trong middleware/ để gắn vào API sau.
-  Chưa có API nghiệp vụ admin; endpoint thử quyền chỉ nằm trong test.
+- requireAuth và requireAdmin bảo vệ các API /api/admin, gồm danh sách
+  chờ và thao tác duyệt thanh toán. Endpoint /admin-probe chỉ có trong test.
 - Bốn API auth chỉ đọc/ghi Users và bộ nhớ BE; không tác động nghiệp vụ vé.
 
 4. Kiểm thử
