@@ -16,7 +16,7 @@ import { verifyPassword } from "../src/services/password.service.ts";
 
 test("authentication over HTTP and real MySQL (only temporary test users)", async (t) => {
   const email = `auth-test-${randomUUID()}@example.invalid`;
-  const password = `Test ${randomUUID()}`;
+  const password = randomUUID().slice(0, 8);
   const fakeEmail = `auth-test-${randomUUID()}@example.invalid`;
   const app = express();
   app.use(express.json({ limit: "16kb" }));
@@ -53,6 +53,9 @@ test("authentication over HTTP and real MySQL (only temporary test users)", asyn
   await t.test("validates input, malformed JSON, byte length and CSRF", async () => {
     const invalid = await request("/api/auth/sign-up", { name: " ", email, password });
     assert.equal(invalid.status, 400);
+    const shortPassword = await request("/api/auth/sign-up", { name: "Test", email, password: "ế".repeat(7) });
+    assert.equal(shortPassword.status, 400);
+    assert.equal((await shortPassword.json()).code, "INVALID_PASSWORD");
     const longPassword = await request("/api/auth/sign-up", { name: "Test", email, password: "ế".repeat(30) });
     assert.equal((await longPassword.json()).code, "INVALID_PASSWORD");
     const longPhone = await request("/api/auth/sign-up", { name: "Test", email, password, phone: "+12345678901234567890" });
@@ -69,7 +72,7 @@ test("authentication over HTTP and real MySQL (only temporary test users)", asyn
     assert.equal(oversized.status, 413);
   });
 
-  await t.test("sign-up normalizes email, stores real bcrypt and forces USER", async () => {
+  await t.test("sign-up accepts eight characters, normalizes email, stores bcrypt and forces USER", async () => {
     const response = await request("/api/auth/sign-up", { name: "  Người thử  ", email: `  ${email.toUpperCase()}  `, password, role: "ADMIN", enabled: 0 });
     assert.equal(response.status, 201);
     const { user } = await response.json();

@@ -555,7 +555,7 @@ Chỉ mục đáng chú ý:
 - GET /api/auth/me: yêu cầu phiên hợp lệ; trả {user} hoặc 401 AUTH_REQUIRED.
 - user chỉ có id dạng chuỗi, name, email, phone, role; không lộ PasswordHash.
 - Email trim/lowercase, đăng ký luôn USER và bật; bcrypt cost 12.
-  Mật khẩu mới từ 12 ký tự đến 72 byte UTF-8, không trim mật khẩu.
+  Mật khẩu mới từ 8 ký tự đến 72 byte UTF-8, không trim mật khẩu.
 - Cookie HttpOnly/SameSite=Lax/Path=/api, Secure khi production hoặc HTTPS.
   Token ngẫu nhiên, hạn 8 giờ, lưu digest trong bộ nhớ BE một tiến trình.
   Restart BE cần đăng nhập lại; logout thu hồi cookie cũ ở server.

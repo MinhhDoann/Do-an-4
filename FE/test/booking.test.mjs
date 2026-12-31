@@ -40,6 +40,7 @@ test("booking flow in React", async t => {
     bookingClosesAt: "2027-01-16T08:30:00Z", canBook: true,
     map: { id: "2", name: "Sơ đồ thử", width: 600, height: 200 }, seats };
   let signedIn = false;
+  let registeredPassword;
   let conflict = true;
   let submitted;
   let order;
@@ -50,6 +51,9 @@ test("booking flow in React", async t => {
   globalThis.fetch = async (url, init) => {
     switch (url) {
       case "/api/auth/me": return signedIn ? respond({ user }) : respond({}, 401);
+      case "/api/auth/sign-up":
+        registeredPassword = JSON.parse(init.body).password;
+        return respond({ user }, 201);
       case "/api/auth/login": signedIn = true; return respond({ user });
       case "/api/show-times/1":
       case "/api/show-times/1/seats": return respond(show);
@@ -119,12 +123,33 @@ test("booking flow in React", async t => {
     assert.match(el(".booking-total").textContent, /750\.000/);
     for (const n of [3,4,5,6]) await click(seat(n));
   });
-  await t.test("login returns to selected seats and prefills the buyer", async () => {
+  await t.test("sign-up rejects seven characters and accepts eight", async () => {
     await click(".booking-summary a");
+    await click('.auth-switch a[href="/sign-up"]');
+    assert.equal(el("#signup-password").minLength, 8);
+    assert.equal(el("#signup-confirmation").minLength, 8);
+    assert.match(el("#password-help").textContent, /8 ký tự/);
+    await act(async () => {
+      fill("#signup-name", user.name);
+      fill("#signup-email", user.email);
+      fill("#signup-password", "1234567");
+      fill("#signup-confirmation", "1234567");
+    });
+    await click(".auth-submit");
+    assert.equal(registeredPassword, undefined);
+    assert.match(el(".auth-error").textContent, /8 ký tự/);
+    await act(async () => {
+      fill("#signup-password", "12345678");
+      fill("#signup-confirmation", "12345678");
+    });
+    await click(".auth-submit");
+    assert.equal(registeredPassword, "12345678");
+  });
+  await t.test("login returns to selected seats and prefills the buyer", async () => {
     assert.equal(window.location.pathname, "/login");
     await act(async () => {
       fill("#login-email", user.email);
-      fill("#login-password", "example-test-only");
+      fill("#login-password", registeredPassword);
     });
     await click(".auth-submit");
     assert.equal(window.location.pathname, "/show-times/1/seats");

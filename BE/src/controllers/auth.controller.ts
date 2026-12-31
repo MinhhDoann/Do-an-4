@@ -20,8 +20,8 @@ function emailInput(value: unknown): string {
 
 function passwordInput(value: unknown, isNew: boolean): string {
   if (typeof value !== "string" || value.length === 0 || value.includes("\0")
-    || Buffer.byteLength(value, "utf8") > 72 || (isNew && [...value].length < 12)) {
-    throw new ApiError(400, "INVALID_PASSWORD", "Mật khẩu cần ít nhất 12 ký tự và tối đa 72 byte UTF-8.");
+    || Buffer.byteLength(value, "utf8") > 72 || (isNew && [...value].length < 8)) {
+    throw new ApiError(400, "INVALID_PASSWORD", "Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte UTF-8.");
   }
   // Passwords are never trimmed or normalized.
   return value;

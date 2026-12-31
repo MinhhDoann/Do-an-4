@@ -6,6 +6,8 @@ import { signUp } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import AuthLayout from "../component/AuthLayout";
 
+const minPasswordLength = 8;
+
 export default function SignUpPage() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -26,8 +28,8 @@ export default function SignUpPage() {
     event.preventDefault();
     if (submitting) return;
     setError("");
-    if ([...password].length < 12 || new TextEncoder().encode(password).length > 72) {
-      setError("Mật khẩu cần ít nhất 12 ký tự và tối đa 72 byte UTF-8."); return;
+    if ([...password].length < minPasswordLength || new TextEncoder().encode(password).length > 72) {
+      setError(`Mật khẩu cần ít nhất ${minPasswordLength} ký tự và tối đa 72 byte UTF-8.`); return;
     }
     if (password !== confirmation) { setError("Mật khẩu nhập lại chưa khớp."); return; }
     setSubmitting(true);
@@ -55,12 +57,12 @@ export default function SignUpPage() {
           value={phone} onChange={(event) => setPhone(event.target.value)} disabled={submitting} />
         <label htmlFor="signup-password">Mật khẩu</label>
         <input id="signup-password" name="password" type="password" autoComplete="new-password" required
-          minLength={12} maxLength={72} aria-describedby="password-help" value={password}
+          minLength={minPasswordLength} maxLength={72} aria-describedby="password-help" value={password}
           onChange={(event) => setPassword(event.target.value)} disabled={submitting} />
-        <p id="password-help" className="auth-help">Ít nhất 12 ký tự, tối đa 72 byte UTF-8. Có thể dùng dấu cách và tiếng Việt.</p>
+        <p id="password-help" className="auth-help">Ít nhất {minPasswordLength} ký tự, tối đa 72 byte UTF-8. Có thể dùng dấu cách và tiếng Việt.</p>
         <label htmlFor="signup-confirmation">Nhập lại mật khẩu</label>
         <input id="signup-confirmation" name="confirmation" type="password" autoComplete="new-password" required
-          minLength={12} maxLength={72} value={confirmation}
+          minLength={minPasswordLength} maxLength={72} value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)} disabled={submitting} />
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button className="button button-primary auth-submit" disabled={submitting || auth.loading}>

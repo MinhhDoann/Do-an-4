@@ -21,7 +21,7 @@ Input JSON: {name, email, password, phone?}.
 - email: trim/lowercase, đúng dạng email, tối đa 254 ký tự.
 - phone: không bắt buộc; null/chuỗi rỗng được lưu NULL; nếu có, 6..20
   ký tự, bắt đầu bằng số hoặc + rồi số, phần sau gồm số/dấu cách/()-.
-- password: không trim/normalize, ít nhất 12 ký tự Unicode,
+- password: không trim/normalize, ít nhất 8 ký tự Unicode,
   tối đa 72 byte UTF-8; không chứa ký tự NUL.
 - Role/Enabled do server đặt USER/1, bỏ qua trường quyền từ client.
 Thành công: 201 {user}. Không tạo cookie đăng nhập.
