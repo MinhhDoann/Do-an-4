@@ -24,9 +24,9 @@ async function seed() {
     areas.push(area);
     for (let r = 0; r < 2; r++) {
       const row = index * 2 + r;
+      const y = 54 + row * 69;
       for (let col = 0; col < 8; col++) {
         const x = 102 + col * 74 + (col >= 4 ? 78 : 0);
-        const y = 48 + row * 69 + (Math.abs(col - 3.5) - 0.5) * 4;
         await insert("INSERT INTO Seats (SeatMapId,AreaId,Name,X,Y) VALUES (?,?,?,?,?)",
           [map, area, String.fromCharCode(65 + row) + (col + 1), x, y]);
       }
